@@ -157,31 +157,45 @@ function escapePsDoubleQuoted(value: string): string {
   return value.replace(/`/g, '``').replace(/\$/g, '`$').replace(/"/g, '`"');
 }
 
-export function isFilterOrPseudoAdapter(name: string): boolean {
+export function isFilterOrPseudoAdapter(name: string, description?: string): boolean {
+  const combined = `${name || ''} ${description || ''}`.toLowerCase();
   const n = (name || '').toLowerCase();
   return (
-    n.includes('-wfp') ||
-    n.includes('-npc') ||
-    n.includes('-qos') ||
-    n.includes('-virt') ||
-    n.includes('커널 디') ||
-    n.includes('kernel debug') ||
-    n.includes('lightweight filter') ||
-    n.includes('native mac layer') ||
-    n.includes('packet scheduler') ||
-    n.includes('npcap') ||
-    n.includes('winpcap') ||
-    n.includes('kdnic') ||
-    n.includes('wan miniport') ||
-    n.includes('teredo') ||
-    n.includes('isatap') ||
-    n.includes('6to4') ||
-    n.includes('wi-fi direct') ||
-    n.includes('wifi direct') ||
-    n.includes('bluetooth') ||
+    combined.includes('-wfp') ||
+    combined.includes('-npc') ||
+    combined.includes('-qos') ||
+    combined.includes('-virt') ||
+    combined.includes('커널 디') ||
+    combined.includes('kernel debug') ||
+    combined.includes('lightweight filter') ||
+    combined.includes('native mac layer') ||
+    combined.includes('packet scheduler') ||
+    combined.includes('npcap') ||
+    combined.includes('winpcap') ||
+    combined.includes('kdnic') ||
+    combined.includes('wan miniport') ||
+    combined.includes('teredo') ||
+    combined.includes('isatap') ||
+    combined.includes('6to4') ||
+    combined.includes('wi-fi direct') ||
+    combined.includes('wifi direct') ||
+    combined.includes('bluetooth') ||
     n.startsWith('로컬 영역 연결*') ||
     n.startsWith('local area connection*') ||
-    n.includes('loopback')
+    combined.includes('loopback')
+  );
+}
+
+export function isWifiAdapter(name?: string, description?: string): boolean {
+  const combined = `${name || ''} ${description || ''}`.toLowerCase();
+  return (
+    combined.includes('wi-fi') ||
+    combined.includes('wifi') ||
+    combined.includes('wireless') ||
+    combined.includes('와이파이') ||
+    combined.includes('무선') ||
+    combined.includes('802.11') ||
+    combined.includes('wlan')
   );
 }
 
@@ -197,7 +211,7 @@ export function isGhostOrInvalidAdapter(adapter: {
   if (adapter.status === 'Not Present' || adapter.status === 'NotPresent') {
     return true;
   }
-  if (adapter.name && isFilterOrPseudoAdapter(adapter.name)) {
+  if ((adapter.name || adapter.description) && isFilterOrPseudoAdapter(adapter.name || '', adapter.description)) {
     return true;
   }
 
@@ -509,7 +523,7 @@ export function useSystemConfig() {
           });
 
           const activeParsed: NetworkAdapter[] = adapterList
-            .filter(adapter => !isFilterOrPseudoAdapter(adapter.name) && !isGhostOrInvalidAdapter(adapter))
+            .filter(adapter => !isFilterOrPseudoAdapter(adapter.name, adapter.description) && !isGhostOrInvalidAdapter(adapter))
             .map((adapter, index) => {
               const isVirt = adapter.isVirtual === true ||
                 isVirtualAdapter(adapter.name, adapter.type, adapter.description, adapter.isVirtual, adapter.macAddress);
@@ -604,7 +618,7 @@ export function useSystemConfig() {
                 if (
                   !enrichedNames.has(dis.name.toLowerCase()) &&
                   (!cleanDisMac || !enrichedMacs.has(cleanDisMac)) &&
-                  !isFilterOrPseudoAdapter(dis.name) &&
+                  !isFilterOrPseudoAdapter(dis.name, dis.description) &&
                   !isGhostOrInvalidAdapter(dis)
                 ) {
                   const isVirt = dis.isVirtual ?? isVirtualAdapter(dis.name, 'Ethernet', dis.description, undefined, dis.macAddress);
@@ -612,7 +626,7 @@ export function useSystemConfig() {
                   merged.push({
                     id: dis.id || normalizedMac || dis.name,
                     name: dis.name,
-                    type: isVirt ? 'Virtual' : (dis.name.toLowerCase().includes('wi-fi') || dis.name.toLowerCase().includes('wireless') || dis.name.toLowerCase().includes('와이파이') ? 'Wi-Fi' : 'Ethernet'),
+                    type: isVirt ? 'Virtual' : (isWifiAdapter(dis.name, dis.description) ? 'Wi-Fi' : 'Ethernet'),
                     status: 'Disabled',
                     ipAddress: '',
                     subnetMask: '',
@@ -916,7 +930,7 @@ export function useSystemConfig() {
 
       const comments = getScriptComments(language);
 
-      const adapter = adapters.find(a => a.id === selectedAdapterId);
+      const adapter = adaptersRef.current.find(a => a.id === selectedAdapterId);
       const originalAdapter = originalAdapters.find(a => a.id === selectedAdapterId);
       
       if (adapter) {
@@ -1135,7 +1149,7 @@ export function useSystemConfig() {
         setIsSaving(false);
       }
     }
-  }, [adapters, originalAdapters, systemInfo, fetchInitialData, language, t, showToast]);
+  }, [originalAdapters, systemInfo, fetchInitialData, language, t, showToast]);
 
   const updateAdapter = useCallback((id: string, fieldOrUpdates: keyof NetworkAdapter | Partial<NetworkAdapter>, value?: any) => {
     dirtyAdapterIdsRef.current.add(id);
@@ -1169,12 +1183,20 @@ export function useSystemConfig() {
     if (isSavingRef.current) return;
     isSavingRef.current = true;
     setIsSaving(true);
+    let targetAdapter: NetworkAdapter | undefined;
+    let prevEnabled = true;
+    let prevStatus: NetworkAdapter['status'] = 'Disconnected';
+    let hadPreExistingDirtyEdits = false;
     try {
-      const adapter = adapters.find(a => a.id === adapterId);
+      const adapter = adaptersRef.current.find(a => a.id === adapterId);
       if (!adapter) {
-        setIsSaving(false);
         return;
       }
+
+      targetAdapter = adapter;
+      prevEnabled = adapter.isEnabled;
+      prevStatus = adapter.status;
+      hadPreExistingDirtyEdits = dirtyAdapterIdsRef.current.has(adapterId);
 
       const newEnabled = targetState !== undefined ? targetState : !adapter.isEnabled;
 
@@ -1209,15 +1231,22 @@ export function useSystemConfig() {
         const response = await executePowerShell(wrappedScript, !systemInfo.isAdmin);
         if (!isMountedRef.current) return;
 
-        dirtyAdapterIdsRef.current.delete(adapterId);
-
         if (response.code !== 0) {
           console.error("PowerShell Error:", response.code, response.stderr || response.stdout);
+          setAdapters(prev => prev.map(a => (a.id === adapterId || a.name === adapter.name) ? {
+            ...a,
+            isEnabled: prevEnabled,
+            status: prevStatus
+          } : a));
+          if (!hadPreExistingDirtyEdits) {
+            dirtyAdapterIdsRef.current.delete(adapterId);
+          }
           showToast(t('applyError'), 'error');
           await fetchInitialData();
           return;
         }
 
+        dirtyAdapterIdsRef.current.delete(adapterId);
         showToast(newEnabled ? t('adapterEnabledSuccess') : t('adapterDisabledSuccess'), 'success');
 
         // Adaptive polling: finish as soon as adapter enable/disable state settles in Win32 (max ~2.1s)
@@ -1255,8 +1284,17 @@ export function useSystemConfig() {
     } catch (err) {
       console.error("Failed to toggle adapter:", err);
       if (isMountedRef.current) {
+        if (targetAdapter) {
+          setAdapters(prev => prev.map(a => (a.id === adapterId || a.name === targetAdapter!.name) ? {
+            ...a,
+            isEnabled: prevEnabled,
+            status: prevStatus
+          } : a));
+          if (!hadPreExistingDirtyEdits) {
+            dirtyAdapterIdsRef.current.delete(adapterId);
+          }
+        }
         showToast(t('applyError'), 'error');
-        dirtyAdapterIdsRef.current.delete(adapterId);
         if (isTauriEnv()) {
           await fetchInitialData();
         }
@@ -1267,7 +1305,7 @@ export function useSystemConfig() {
         setIsSaving(false);
       }
     }
-  }, [adapters, systemInfo, fetchInitialData, language, t, showToast]);
+  }, [systemInfo, fetchInitialData, language, t, showToast]);
 
   const rebootSystem = useCallback(async () => {
     try {

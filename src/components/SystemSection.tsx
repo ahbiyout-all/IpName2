@@ -44,7 +44,7 @@ export const SystemSection = memo(({ info, originalInfo, isSaving, onUpdate, onS
             <label className="text-[9px] font-bold text-text-muted uppercase mb-0.5 flex items-center gap-1">
               <span>{t('computerName')}</span>
               {isComputerNameChanged && (
-                <span className="text-red-600 normal-case tracking-normal">
+                <span className="text-red-500 dark:text-red-400 normal-case tracking-normal">
                   → {info.computerName}
                 </span>
               )}
@@ -67,7 +67,7 @@ export const SystemSection = memo(({ info, originalInfo, isSaving, onUpdate, onS
             <label className="text-[9px] font-bold text-text-muted uppercase mb-0.5 flex items-center gap-1">
               <span>{t('workgroup')}</span>
               {isWorkgroupChanged && (
-                <span className="text-red-600 normal-case tracking-normal">
+                <span className="text-red-500 dark:text-red-400 normal-case tracking-normal">
                   → {info.workgroup}
                 </span>
               )}

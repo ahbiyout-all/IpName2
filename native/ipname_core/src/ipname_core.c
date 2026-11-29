@@ -36,7 +36,7 @@
   #include <unistd.h>
 #endif
 
-#define IPNAME_VERSION "1.13.14"
+#define IPNAME_VERSION "1.14.0"
 
 /* Helper: case-insensitive substring search */
 static int str_contains_ci(const char* haystack, const char* needle) {
@@ -848,8 +848,13 @@ IPNAME_API IpNameStatus IPNAME_CALL IpName_DistinguishAdapter(
     if (if_type == 71 /* IF_TYPE_IEEE80211 */ ||
         str_contains_ci(safe_name, "wi-fi") ||
         str_contains_ci(safe_desc, "wi-fi") ||
+        str_contains_ci(safe_name, "wifi") ||
+        str_contains_ci(safe_desc, "wifi") ||
         str_contains_ci(safe_name, "wireless") ||
         str_contains_ci(safe_desc, "wireless") ||
+        str_contains_ci(safe_name, "wlan") ||
+        str_contains_ci(safe_desc, "wlan") ||
+        str_contains_ci(safe_desc, "802.11") ||
         str_contains_ci(safe_name, "와이파이") ||
         str_contains_ci(safe_desc, "와이파이") ||
         str_contains_ci(safe_name, "무선") ||

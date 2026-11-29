@@ -12,7 +12,7 @@
 ; ======================================================================
 
 #define MyAppName "IpName2"
-#define MyAppVersion "1.13.14"
+#define MyAppVersion "1.14.0"
 #define MyAppPublisher "AhBiYout"
 #define MyAppURL "https://github.com/AhBiYout-all/IpName2"
 #define MyAppBlogURL "https://ahbiyoutvibe.blogspot.com/"
@@ -65,6 +65,16 @@ Name: "english"; MessagesFile: "compiler:Default.isl"
 [CustomMessages]
 korean.CreateDesktopShortcut=바탕화면 바로가기 만들기
 english.CreateDesktopShortcut=Create a desktop shortcut
+korean.UninstallShortcut=제거
+english.UninstallShortcut=Uninstall
+korean.RegisterFirewallIn=Windows 방화벽 인바운드 규칙 등록 중...
+english.RegisterFirewallIn=Registering Windows Firewall inbound rule...
+korean.RegisterFirewallOut=Windows 방화벽 아웃바운드 규칙 등록 중...
+english.RegisterFirewallOut=Registering Windows Firewall outbound rule...
+korean.RegisterFirewallVerIn=Windows 방화벽 버전 인바운드 규칙 등록 중...
+english.RegisterFirewallVerIn=Registering versioned Windows Firewall inbound rule...
+korean.RegisterFirewallVerOut=Windows 방화벽 버전 아웃바운드 규칙 등록 중...
+english.RegisterFirewallVerOut=Registering versioned Windows Firewall outbound rule...
 
 [Files]
 ; Unpacked Multi-File Individual Installation (No redundant archives/docs)
@@ -92,7 +102,7 @@ Source: "..\LICENSE"; DestDir: "{app}"; Flags: ignoreversion
 
 [Icons]
 Name: "{group}\{#MyAppName} v{#MyAppVersion}"; Filename: "{app}\{#MyAppExeName}"; IconFilename: "{app}\IpName2.ico"
-Name: "{group}\{#MyAppName} 제거"; Filename: "{uninstallexe}"
+Name: "{group}\{#MyAppName} {cm:UninstallShortcut}"; Filename: "{uninstallexe}"
 
 [UninstallDelete]
 Type: files; Name: "{autodesktop}\{#MyAppName} v*.lnk"
@@ -102,12 +112,12 @@ Type: files; Name: "{userdesktop}\{#MyAppName}.lnk"
 
 [Run]
 ; 1. Silently pre-register Windows Firewall Inbound/Outbound Rules (Base Name: IpName2)
-Filename: "netsh.exe"; Parameters: "advfirewall firewall add rule name=""IpName2"" dir=in action=allow program=""{app}\{#MyAppExeName}"" enable=yes profile=any"; Flags: runhidden waituntilterminated; StatusMsg: "Windows 방화벽 인바운드 규칙 등록 중..."
-Filename: "netsh.exe"; Parameters: "advfirewall firewall add rule name=""IpName2"" dir=out action=allow program=""{app}\{#MyAppExeName}"" enable=yes profile=any"; Flags: runhidden waituntilterminated; StatusMsg: "Windows 방화벽 아웃바운드 규칙 등록 중..."
+Filename: "netsh.exe"; Parameters: "advfirewall firewall add rule name=""IpName2"" dir=in action=allow program=""{app}\{#MyAppExeName}"" enable=yes profile=any"; Flags: runhidden waituntilterminated; StatusMsg: "{cm:RegisterFirewallIn}"
+Filename: "netsh.exe"; Parameters: "advfirewall firewall add rule name=""IpName2"" dir=out action=allow program=""{app}\{#MyAppExeName}"" enable=yes profile=any"; Flags: runhidden waituntilterminated; StatusMsg: "{cm:RegisterFirewallOut}"
 
 ; 2. Silently pre-register Windows Firewall Inbound/Outbound Rules (Versioned Name: IpName2 v{#MyAppVersion})
-Filename: "netsh.exe"; Parameters: "advfirewall firewall add rule name=""IpName2 v{#MyAppVersion}"" dir=in action=allow program=""{app}\{#MyAppExeName}"" enable=yes profile=any"; Flags: runhidden waituntilterminated; StatusMsg: "Windows 방화벽 버전 인바운드 규칙 등록 중..."
-Filename: "netsh.exe"; Parameters: "advfirewall firewall add rule name=""IpName2 v{#MyAppVersion}"" dir=out action=allow program=""{app}\{#MyAppExeName}"" enable=yes profile=any"; Flags: runhidden waituntilterminated; StatusMsg: "Windows 방화벽 버전 아웃바운드 규칙 등록 중..."
+Filename: "netsh.exe"; Parameters: "advfirewall firewall add rule name=""IpName2 v{#MyAppVersion}"" dir=in action=allow program=""{app}\{#MyAppExeName}"" enable=yes profile=any"; Flags: runhidden waituntilterminated; StatusMsg: "{cm:RegisterFirewallVerIn}"
+Filename: "netsh.exe"; Parameters: "advfirewall firewall add rule name=""IpName2 v{#MyAppVersion}"" dir=out action=allow program=""{app}\{#MyAppExeName}"" enable=yes profile=any"; Flags: runhidden waituntilterminated; StatusMsg: "{cm:RegisterFirewallVerOut}"
 
 ; 3. Launch Application after installation (shellexec required for UAC elevated executables to prevent CreateProcess 740 error)
 Filename: "{app}\{#MyAppExeName}"; Description: "{cm:LaunchProgram,{#StringChange(MyAppName, '&', '&&')}}"; Flags: nowait postinstall skipifsilent shellexec

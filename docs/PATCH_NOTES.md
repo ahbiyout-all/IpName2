@@ -2,6 +2,46 @@
 
 본 문서는 **AhBiYout IpName2**의 버전별 업데이트 및 버그 수정 내역을 기록합니다.
 
+## [v1.14.0] - 2026-11-28
+
+### 1. 자동 업데이트 인식 시 셀프 교체 및 자동 재실행 모듈 구축 (`src-tauri/src/updater.rs`, `useGitHubUpdate.ts`, `UpdateModal.tsx`)
+* **네이티브 셀프 교체·자동 재실행 Rust 엔진 (`src-tauri/src/updater.rs`, `src-tauri/src/lib.rs`)**:
+  - **`get_update_environment` 환경 자동 판별**: 실행 중인 바이너리가 Inno Setup 정식 설치본(`installed`, `unins000.exe` 또는 레지스트리 `{42CD47A3-...}_is1` `InstallLocation` 일치), DLL 포함 포터블 패키지(`portable-bundle`), 단일 포터블 실행 파일(`portable-single`), 개발 빌드(`dev`) 중 무엇인지 자동으로 식별합니다.
+  - **보안 호스트 화이트리스트 & 스트리밍 진행률 다운로드 (`perform_self_update`)**: `github.com/AhBiYout-all/IpName2/` 및 GitHub Releases CDN(`objects.githubusercontent.com`, `release-assets.githubusercontent.com`) HTTPS URL만 허용하며, TLS 1.2/1.3 스트리밍 다운로드를 수행하고 실시간 진행률(`self-update-progress` Tauri 이벤트)을 프론트엔드로 전송합니다. 취소 요청(`cancel_self_update`) 시 진행 중인 다운로드를 즉시 중단하고 임시 스테이징 폴더를 정리합니다.
+  - **PE/ZIP 바이너리 무결성 검증**: 다운로드 완료 후 최소 파일 크기(`>100KB`) 및 매직 바이트(`MZ` 실행 파일 / `PK` ZIP 아카이브)를 검증하여 손상된 응답으로의 교체를 원천 차단합니다.
+  - **모드별 무중단 셀프 교체 & 자동 재실행 (`apply_update.ps1`)**:
+    - **설치형 (`setup`)**: 부모 앱 종료(`app.exit(0)`) 대기 후 `Setup.exe /VERYSILENT /SUPPRESSMSGBOXES /NORESTART /CLOSEAPPLICATIONS`로 무인 업그레이드한 뒤 새로 설치된 `IpName2.exe`를 자동 재실행합니다.
+    - **포터블 단일/번들 (`portable-single` / `portable-bundle`)**: 백업(`.ipname_bak`) 생성 및 25회 잠금 해제 재시도·실패 시 원상 복구 안전 교체 로직으로 현재 `IpName2.exe`(번들 시 `ipname_core.dll`, 아이콘, `LICENSE` 포함)를 제자리 교체한 뒤 즉시 자동 재실행합니다.
+* **새 버전 인식 시 5초 카운트다운 자동 실행 & 모달 UI (`useGitHubUpdate.ts`, `UpdateModal.tsx`, `Modal.tsx`, `App.tsx`)**:
+  - 백그라운드 또는 수동 업데이트 확인에서 새 버전이 인식되면 `UpdateModal`이 열리며 `5초` 카운트다운 후 자동으로 다운로드 ➔ 무결성 검증 ➔ 셀프 교체 ➔ 앱 재실행을 수행합니다(카운트다운 중 `[자동 시작 중지]` 또는 다운로드 중 `[업데이트 취소]` 지원, 적용 단계 진입 시 `Modal` `preventClose` 잠금 보호).
+  - 최근 10분 내 동일 버전 셀프 교체 이력(`ipname_last_self_updated_*`)을 기록해 태그·바이너리 버전 불일치로 인한 무한 재시작 루프를 차단하고, 모달 내 자동 교체 ON/OFF 토글(`ipname_auto_self_update`)과 실시간 MB 진행률 바, 4개 국어(`ko/en/ja/zh`) 완전 번역을 제공합니다.
+
+---
+
+## [v1.13.15] - 2026-11-28
+
+### 1. 8차 자아성찰 및 심층 감사 (Round 8 Self-Reflection & Deep Audit)
+* **Tailwind v4 다크 변형 & 누락 CSS 유틸리티 복구 (`src/index.css`, `Header.tsx`, `SystemSection.tsx`, `App.tsx`)**:
+  - `src/index.css`에 `@custom-variant dark (&:where([data-theme="dark"], [data-theme="dark"] *));`, `.no-scrollbar`, `@keyframes spin-slow`, `.animate-spin-slow`, `.animate-in` 키프레임을 복구하여 모든 `dark:*` 유틸리티 및 전환 애니메이션이 정상 동작하도록 교정했습니다.
+  - `Header.tsx`의 초기 테마 상태를 `safeStorage.getItem('app-theme') || 'dark'`로 동기 초기화하고 제목/부제목 오버플로 절단 가드 및 `dark:text-red-400` 고대비 보강(`SystemSection.tsx`, `App.tsx` 대기 알림 배너 포함)을 적용했습니다.
+* **모달 접근성 & 업데이트 확인 인디케이터 연결 (`Modal.tsx`, `ConfirmModal.tsx`, `UpdateModal.tsx`)**:
+  - `Modal.tsx`와 `ConfirmModal.tsx`에 `role="dialog" aria-modal="true"` 시맨틱 속성을 추가하고 `Modal.tsx`에 백드롭 클릭 닫기를 적용했습니다.
+  - `UpdateModal.tsx`에서 미사용 상태였던 `isChecking` 프롭을 회전 스피너와 `t('checkingForUpdates')` 상태 배지에 연결했습니다.
+* **4개 국어(KO/EN/JA/ZH) Ping·ARP 진단·타임스탬프 완전 현지화 (`translations.ts`, `App.tsx`, `AdapterItem.tsx`, `useRealIp.ts`, `useGitHubUpdate.ts`)**:
+  - `src/i18n/translations.ts`에 4개 국어 대칭 키 7종(`pingTimeoutDetail`, `pingUnreachable`, `pingUnreachableDetail`, `arpLocalMachineMsg`, `arpAvailableMsg`, `arpConflictDetectedWithMac`, `checkingForUpdates`)을 추가했습니다.
+  - `App.tsx`의 `pingStatus`와 `AdapterItem.tsx`의 기본/보조 IP ARP 충돌 결과를 구조화 상태(`PingDisplayState`, `ConflictDisplayState` + `resolveConflictDisplay`)로 전환하여 비한국어(EN/JA/ZH) UI에서 한국어가 혼입되던 문제를 제거하고 언어 전환 시 즉시 재번역되도록 개선했습니다.
+  - `useRealIp.ts`와 `useGitHubUpdate.ts`의 조회/확인 타임스탬프를 현재 활성 로캘(`ko-KR`, `en-US`, `ja-JP`, `zh-CN`)로 포맷하고 `checkUpdate` 의존성에 `language`를 반영했습니다.
+* **보조 IP 안정 키(Stable Row Key) & 훅 상태 롤백 보강 (`AdapterItem.tsx`, `useSystemConfig.ts`)**:
+  - `AdapterItem.tsx`의 `additionalIps` 행 키, `secConflictStates`, `secConflictGenRef`를 배열 인덱스 대신 단조 증가 `rowKey`(`secRowKeysRef`) 기준으로 관리해 행 삭제 시 발생하던 상태/충돌 배지 인덱스 밀림을 방지했습니다.
+  - `useSystemConfig.ts`에서 `isFilterOrPseudoAdapter(name, description)`가 어댑터 설명까지 검사하도록 보강하고, `isWifiAdapter(name, description)`로 2단계 비활성 Wi-Fi 분류 정확도를 높였습니다.
+  - `saveNetworkConfig` 및 `toggleAdapterEnabled`가 `adaptersRef.current` 최신 스냅샷을 참조하도록 교정했으며, `toggleAdapterEnabled` 실패 시 `prevEnabled`/`prevStatus`를 즉시 복원하고 기존 미저장 IP/DNS 편집(`dirtyAdapterIdsRef`)이 유실되지 않도록 보호했습니다.
+* **Rust Win32·C99 DLL·Inno Setup 일관성 및 다국어 보강 (`windows_native.rs`, `ipname_core.c`, `setup.iss`)**:
+  - `windows_native.rs`의 `get_adapters_native`에서 `vswitch`를 필터 제외 목록에서 제거해 Hyper-V `vSwitch`가 `Virtual`로 정상 분류되도록 `ipname_core.c`와 일치시키고, `loopback` 및 Wi-Fi 판별 토큰(`wifi`, `wlan`, `802.11`, `무선`)을 양쪽 엔진에서 동일하게 동기화했습니다.
+  - `ping_ipv4_native`에서 `IcmpSendEcho`가 `0`을 반환할 때 `IcmpCloseHandle` 호출 전 `GetLastError()`를 포착하여 타임아웃/호스트 도달 불가/오류 코드를 명확히 구분하고 표준 영문 상태 문자열을 반환하도록 수정했습니다.
+  - `installer/setup.iss`에 `[CustomMessages]`(`korean`, `english`)를 추가해 시작 메뉴 제거 바로가기 및 Windows 방화벽 규칙 명칭에 남아 있던 하드코딩 한국어를 다국어화했습니다.
+
+---
+
 ## [v1.13.14] - 2026-11-22
 
 ### 1. Inno Setup 6단계 무중단 설치 순서 확정 (기존 앱 자동 삭제 & Windows 프로그램 추가/제거 정식 등록) (`installer/setup.iss`)

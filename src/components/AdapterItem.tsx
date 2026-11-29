@@ -33,14 +33,87 @@ export const AdapterItem = memo(({ adapter, isSaving, onUpdate, onSave, onReques
     return clean1.length === 12 && clean1 === clean2;
   };
 
+  type ConflictDisplayState =
+    | { kind: 'format_error' }
+    | { kind: 'own_adapter'; isSecondary?: boolean; ip: string; mac: string }
+    | { kind: 'local_machine'; ip: string; mac: string }
+    | { kind: 'available'; ip: string }
+    | { kind: 'conflict'; mac: string }
+    | { kind: 'internal_dup_primary'; ip: string }
+    | { kind: 'internal_dup_secondary'; dupIdx: number }
+    | { kind: 'error'; rawMsg?: string };
+
+  const resolveConflictDisplay = (state: ConflictDisplayState | null | undefined): { isConflict: boolean; message: string } | null => {
+    if (!state) return null;
+    switch (state.kind) {
+      case 'format_error':
+        return { isConflict: true, message: t('arpFormatError').replace('{msg}', t('invalidIp')) };
+      case 'own_adapter':
+        return {
+          isConflict: false,
+          message: t(state.isSecondary ? 'arpOwnAdapterSecMsg' : 'arpOwnAdapterMsg')
+            .replace('{ip}', state.ip)
+            .replace('{mac}', state.mac)
+        };
+      case 'local_machine':
+        return {
+          isConflict: false,
+          message: t('arpLocalMachineMsg')
+            .replace('{ip}', state.ip)
+            .replace('{mac}', state.mac)
+        };
+      case 'available':
+        return {
+          isConflict: false,
+          message: t('arpAvailableMsg').replace('{ip}', state.ip)
+        };
+      case 'conflict':
+        return {
+          isConflict: true,
+          message: t('arpConflictDetectedWithMac').replace('{mac}', state.mac)
+        };
+      case 'internal_dup_primary':
+        return {
+          isConflict: true,
+          message: t('arpInternalDupPrimary').replace('{ip}', state.ip)
+        };
+      case 'internal_dup_secondary':
+        return {
+          isConflict: true,
+          message: t('arpInternalDupSecondary').replace('{idx}', String(state.dupIdx))
+        };
+      case 'error':
+        return {
+          isConflict: true,
+          message: `⚠️ ${state.rawMsg || t('arpCheckError')}`
+        };
+    }
+  };
+
   // Pure Native DLL (ipname_core) ARP IP Conflict state
   const [isCheckingConflict, setIsCheckingConflict] = useState(false);
-  const [conflictResult, setConflictResult] = useState<NativeIpConflictResult | null>(null);
+  const [conflictState, setConflictState] = useState<ConflictDisplayState | null>(null);
   const isMountedRef = useRef(true);
   const mockTimersRef = useRef<Set<ReturnType<typeof setTimeout>>>(new Set());
   const primaryConflictReqRef = useRef(0);
   const secGlobalGenRef = useRef(0);
   const secConflictGenRef = useRef<Record<number, number>>({});
+  const secRowKeysRef = useRef<number[]>([]);
+  const nextSecKeyRef = useRef(1);
+  const prevAdapterIdRef = useRef<string>(adapter.id);
+
+  // Synchronize monotonic row keys when adapter changes or external sync alters additionalIps length
+  if (prevAdapterIdRef.current !== adapter.id) {
+    prevAdapterIdRef.current = adapter.id;
+    secRowKeysRef.current = [];
+  }
+  const secList = adapter.additionalIps || [];
+  while (secRowKeysRef.current.length < secList.length) {
+    secRowKeysRef.current.push(nextSecKeyRef.current++);
+  }
+  if (secRowKeysRef.current.length > secList.length) {
+    secRowKeysRef.current.length = secList.length;
+  }
 
   useEffect(() => {
     isMountedRef.current = true;
@@ -55,17 +128,13 @@ export const AdapterItem = memo(({ adapter, isSaving, onUpdate, onSave, onReques
     const targetIp = (adapter.ipAddress || '').trim();
     if (!targetIp || isCheckingConflict) return;
     if (!isValidHostIPv4(targetIp)) {
-      setConflictResult({
-        is_conflict: true,
-        conflicting_mac: '',
-        message: t('arpFormatError').replace('{msg}', t('invalidIp'))
-      });
+      setConflictState({ kind: 'format_error' });
       return;
     }
 
     const reqId = ++primaryConflictReqRef.current;
     setIsCheckingConflict(true);
-    setConflictResult(null);
+    setConflictState(null);
 
     const ownMac = adapter.macAddress || '';
 
@@ -79,24 +148,25 @@ export const AdapterItem = memo(({ adapter, isSaving, onUpdate, onSave, onReques
         });
         if (!isMountedRef.current || primaryConflictReqRef.current !== reqId) return;
 
-        // Filter out own MAC address if ARP resolved to the local interface
-        if (res.is_conflict && ownMac && isSameMac(res.conflicting_mac, ownMac)) {
-          setConflictResult({
-            is_conflict: false,
-            conflicting_mac: ownMac,
-            message: t('arpOwnAdapterMsg').replace('{ip}', targetIp).replace('{mac}', ownMac)
-          });
+        if (res.is_conflict) {
+          if (ownMac && isSameMac(res.conflicting_mac, ownMac)) {
+            setConflictState({ kind: 'own_adapter', ip: targetIp, mac: ownMac });
+          } else {
+            setConflictState({ kind: 'conflict', mac: res.conflicting_mac });
+          }
+        } else if (res.conflicting_mac) {
+          if (ownMac && isSameMac(res.conflicting_mac, ownMac)) {
+            setConflictState({ kind: 'own_adapter', ip: targetIp, mac: ownMac });
+          } else {
+            setConflictState({ kind: 'local_machine', ip: targetIp, mac: res.conflicting_mac });
+          }
         } else {
-          setConflictResult(res);
+          setConflictState({ kind: 'available', ip: targetIp });
         }
       } catch (err: any) {
         if (!isMountedRef.current || primaryConflictReqRef.current !== reqId) return;
-        const errMsg = typeof err === 'string' ? err : (err?.message || t('arpCheckError'));
-        setConflictResult({
-          is_conflict: true,
-          conflicting_mac: '',
-          message: `⚠️ ${errMsg}`
-        });
+        const errMsg = typeof err === 'string' ? err : err?.message;
+        setConflictState({ kind: 'error', rawMsg: errMsg });
       } finally {
         if (isMountedRef.current && primaryConflictReqRef.current === reqId) {
           setIsCheckingConflict(false);
@@ -109,19 +179,11 @@ export const AdapterItem = memo(({ adapter, isSaving, onUpdate, onSave, onReques
         if (!isMountedRef.current || primaryConflictReqRef.current !== reqId) return;
         const isConflict = targetIp.endsWith('.99');
         if (ownMac && (isSameMac(ownMac, 'AA:BB:CC:11:22:33') || isSameMac(ownMac, '18:C0:4D:7F:68:08'))) {
-          setConflictResult({
-            is_conflict: false,
-            conflicting_mac: ownMac,
-            message: t('arpOwnAdapterMsg').replace('{ip}', targetIp).replace('{mac}', ownMac)
-          });
+          setConflictState({ kind: 'own_adapter', ip: targetIp, mac: ownMac });
+        } else if (isConflict) {
+          setConflictState({ kind: 'conflict', mac: 'AA:BB:CC:11:22:33' });
         } else {
-          setConflictResult({
-            is_conflict: isConflict,
-            conflicting_mac: isConflict ? 'AA:BB:CC:11:22:33' : '',
-            message: isConflict 
-              ? t('arpMockConflict')
-              : t('arpMockAvailable').replace('{ip}', targetIp)
-          });
+          setConflictState({ kind: 'available', ip: targetIp });
         }
         setIsCheckingConflict(false);
       }, 350);
@@ -129,40 +191,33 @@ export const AdapterItem = memo(({ adapter, isSaving, onUpdate, onSave, onReques
     }
   };
 
-  // Secondary IPs ARP Conflict state map (index -> status)
-  const [secConflictStates, setSecConflictStates] = useState<Record<number, { checking: boolean; result: NativeIpConflictResult | null }>>({});
+  // Secondary IPs ARP Conflict state map keyed by stable monotonic rowKey
+  const [secConflictStates, setSecConflictStates] = useState<Record<number, { checking: boolean; state: ConflictDisplayState | null }>>({});
 
   // Reset per-adapter diagnostic states whenever selected adapter changes
   useEffect(() => {
     primaryConflictReqRef.current += 1;
     secGlobalGenRef.current += 1;
     secConflictGenRef.current = {};
-    setConflictResult(null);
+    setConflictState(null);
     setIsCheckingConflict(false);
     setSecConflictStates({});
   }, [adapter.id]);
 
-  const handleCheckSecondaryConflict = async (index: number, ip: string) => {
+  const handleCheckSecondaryConflict = async (index: number, rowKey: number, ip: string) => {
     const trimmedIp = ip.trim();
-    if (!trimmedIp || secConflictStates[index]?.checking) return;
+    if (!trimmedIp || secConflictStates[rowKey]?.checking) return;
     if (!isValidHostIPv4(trimmedIp)) {
       setSecConflictStates(prev => ({
         ...prev,
-        [index]: {
-          checking: false,
-          result: {
-            is_conflict: true,
-            conflicting_mac: '',
-            message: t('arpFormatError').replace('{msg}', t('invalidIp'))
-          }
-        }
+        [rowKey]: { checking: false, state: { kind: 'format_error' } }
       }));
       return;
     }
     const globalGen = secGlobalGenRef.current;
-    const reqGen = (secConflictGenRef.current[index] || 0) + 1;
-    secConflictGenRef.current[index] = reqGen;
-    setSecConflictStates(prev => ({ ...prev, [index]: { checking: true, result: null } }));
+    const reqGen = (secConflictGenRef.current[rowKey] || 0) + 1;
+    secConflictGenRef.current[rowKey] = reqGen;
+    setSecConflictStates(prev => ({ ...prev, [rowKey]: { checking: true, state: null } }));
 
     const ownMac = adapter.macAddress || '';
 
@@ -170,13 +225,9 @@ export const AdapterItem = memo(({ adapter, isSaving, onUpdate, onSave, onReques
     if (adapter.ipAddress && adapter.ipAddress.trim() === trimmedIp) {
       setSecConflictStates(prev => ({
         ...prev,
-        [index]: {
+        [rowKey]: {
           checking: false,
-          result: {
-            is_conflict: true,
-            conflicting_mac: ownMac,
-            message: t('arpInternalDupPrimary').replace('{ip}', adapter.ipAddress)
-          }
+          state: { kind: 'internal_dup_primary', ip: adapter.ipAddress }
         }
       }));
       return;
@@ -189,13 +240,9 @@ export const AdapterItem = memo(({ adapter, isSaving, onUpdate, onSave, onReques
     if (duplicateSecIdx !== -1) {
       setSecConflictStates(prev => ({
         ...prev,
-        [index]: {
+        [rowKey]: {
           checking: false,
-          result: {
-            is_conflict: true,
-            conflicting_mac: ownMac,
-            message: t('arpInternalDupSecondary').replace('{idx}', String(duplicateSecIdx + 1))
-          }
+          state: { kind: 'internal_dup_secondary', dupIdx: duplicateSecIdx + 1 }
         }
       }));
       return;
@@ -209,70 +256,78 @@ export const AdapterItem = memo(({ adapter, isSaving, onUpdate, onSave, onReques
           sourceIp: null,
           ownMac: ownMac || null
         });
-        if (!isMountedRef.current || secGlobalGenRef.current !== globalGen || secConflictGenRef.current[index] !== reqGen) return;
+        if (!isMountedRef.current || secGlobalGenRef.current !== globalGen || secConflictGenRef.current[rowKey] !== reqGen) return;
 
-        // Filter out own MAC address if ARP resolved to the local interface
-        if (res.is_conflict && ownMac && isSameMac(res.conflicting_mac, ownMac)) {
+        if (res.is_conflict) {
+          if (ownMac && isSameMac(res.conflicting_mac, ownMac)) {
+            setSecConflictStates(prev => ({
+              ...prev,
+              [rowKey]: {
+                checking: false,
+                state: { kind: 'own_adapter', isSecondary: true, ip: trimmedIp, mac: ownMac }
+              }
+            }));
+          } else {
+            setSecConflictStates(prev => ({
+              ...prev,
+              [rowKey]: { checking: false, state: { kind: 'conflict', mac: res.conflicting_mac } }
+            }));
+          }
+        } else if (res.conflicting_mac) {
+          if (ownMac && isSameMac(res.conflicting_mac, ownMac)) {
+            setSecConflictStates(prev => ({
+              ...prev,
+              [rowKey]: {
+                checking: false,
+                state: { kind: 'own_adapter', isSecondary: true, ip: trimmedIp, mac: ownMac }
+              }
+            }));
+          } else {
+            setSecConflictStates(prev => ({
+              ...prev,
+              [rowKey]: {
+                checking: false,
+                state: { kind: 'local_machine', ip: trimmedIp, mac: res.conflicting_mac }
+              }
+            }));
+          }
+        } else {
           setSecConflictStates(prev => ({
             ...prev,
-            [index]: {
-              checking: false,
-              result: {
-                is_conflict: false,
-                conflicting_mac: ownMac,
-                message: t('arpOwnAdapterSecMsg').replace('{ip}', trimmedIp).replace('{mac}', ownMac)
-              }
-            }
+            [rowKey]: { checking: false, state: { kind: 'available', ip: trimmedIp } }
           }));
-        } else {
-          setSecConflictStates(prev => ({ ...prev, [index]: { checking: false, result: res } }));
         }
       } catch (err: any) {
-        if (!isMountedRef.current || secGlobalGenRef.current !== globalGen || secConflictGenRef.current[index] !== reqGen) return;
-        const errMsg = typeof err === 'string' ? err : (err?.message || t('arpCheckError'));
+        if (!isMountedRef.current || secGlobalGenRef.current !== globalGen || secConflictGenRef.current[rowKey] !== reqGen) return;
+        const errMsg = typeof err === 'string' ? err : err?.message;
         setSecConflictStates(prev => ({
           ...prev,
-          [index]: {
-            checking: false,
-            result: {
-              is_conflict: true,
-              conflicting_mac: '',
-              message: `⚠️ ${errMsg}`
-            }
-          }
+          [rowKey]: { checking: false, state: { kind: 'error', rawMsg: errMsg } }
         }));
       }
     } else {
       // Mock for web preview
       const timer = setTimeout(() => {
         mockTimersRef.current.delete(timer);
-        if (!isMountedRef.current || secGlobalGenRef.current !== globalGen || secConflictGenRef.current[index] !== reqGen) return;
+        if (!isMountedRef.current || secGlobalGenRef.current !== globalGen || secConflictGenRef.current[rowKey] !== reqGen) return;
         const isConflict = trimmedIp.endsWith('.99');
         if (ownMac && (isSameMac(ownMac, 'AA:BB:CC:11:22:33') || isSameMac(ownMac, '18:C0:4D:7F:68:08'))) {
           setSecConflictStates(prev => ({
             ...prev,
-            [index]: {
+            [rowKey]: {
               checking: false,
-              result: {
-                is_conflict: false,
-                conflicting_mac: ownMac,
-                message: t('arpOwnAdapterSecMsg').replace('{ip}', trimmedIp).replace('{mac}', ownMac)
-              }
+              state: { kind: 'own_adapter', isSecondary: true, ip: trimmedIp, mac: ownMac }
             }
+          }));
+        } else if (isConflict) {
+          setSecConflictStates(prev => ({
+            ...prev,
+            [rowKey]: { checking: false, state: { kind: 'conflict', mac: 'AA:BB:CC:11:22:33' } }
           }));
         } else {
           setSecConflictStates(prev => ({
             ...prev,
-            [index]: {
-              checking: false,
-              result: {
-                is_conflict: isConflict,
-                conflicting_mac: isConflict ? 'AA:BB:CC:11:22:33' : '',
-                message: isConflict 
-                  ? t('arpMockConflict')
-                  : t('arpMockAvailable').replace('{ip}', trimmedIp)
-              }
-            }
+            [rowKey]: { checking: false, state: { kind: 'available', ip: trimmedIp } }
           }));
         }
       }, 350);
@@ -283,46 +338,51 @@ export const AdapterItem = memo(({ adapter, isSaving, onUpdate, onSave, onReques
   const handleAddSecondaryIp = () => {
     const current = adapter.additionalIps || [];
     const defaultMask = adapter.subnetMask || '255.255.255.0';
+    secRowKeysRef.current.push(nextSecKeyRef.current++);
     const updated = [...current, { ipAddress: '', subnetMask: defaultMask }];
     onUpdate(adapter.id, 'additionalIps', updated);
   };
 
-  const handleUpdateSecondaryIp = (index: number, field: 'ipAddress' | 'subnetMask', value: string) => {
+  const handleUpdateSecondaryIp = (index: number, rowKey: number, field: 'ipAddress' | 'subnetMask', value: string) => {
     const current = [...(adapter.additionalIps || [])];
     if (current[index]) {
       current[index] = { ...current[index], [field]: value };
       onUpdate(adapter.id, 'additionalIps', current);
       if (field === 'ipAddress') {
-        secConflictGenRef.current[index] = (secConflictGenRef.current[index] || 0) + 1;
-        if (secConflictStates[index]) {
-          setSecConflictStates(prev => {
-            const next = { ...prev };
-            delete next[index];
-            return next;
-          });
-        }
+        secConflictGenRef.current[rowKey] = (secConflictGenRef.current[rowKey] || 0) + 1;
+        setSecConflictStates(prev => {
+          let changed = Boolean(prev[rowKey]);
+          const next = { ...prev };
+          delete next[rowKey];
+          for (const keyStr of Object.keys(next)) {
+            const k = Number(keyStr);
+            if (next[k]?.state?.kind === 'internal_dup_secondary') {
+              delete next[k];
+              changed = true;
+            }
+          }
+          return changed ? next : prev;
+        });
       }
     }
   };
 
-  const handleRemoveSecondaryIp = (index: number) => {
-    secGlobalGenRef.current += 1;
-    secConflictGenRef.current = {};
+  const handleRemoveSecondaryIp = (index: number, rowKey: number) => {
+    secConflictGenRef.current[rowKey] = (secConflictGenRef.current[rowKey] || 0) + 1;
+    delete secConflictGenRef.current[rowKey];
+    secRowKeysRef.current.splice(index, 1);
     const current = (adapter.additionalIps || []).filter((_, i) => i !== index);
     onUpdate(adapter.id, 'additionalIps', current);
     setSecConflictStates(prev => {
-      const reindexed: Record<number, { checking: boolean; result: NativeIpConflictResult | null }> = {};
+      const next: Record<number, { checking: boolean; state: ConflictDisplayState | null }> = {};
       for (const keyStr of Object.keys(prev)) {
         const keyNum = Number(keyStr);
-        const state = prev[keyNum];
-        if (!state || state.checking) continue;
-        if (keyNum < index) {
-          reindexed[keyNum] = state;
-        } else if (keyNum > index) {
-          reindexed[keyNum - 1] = state;
-        }
+        if (keyNum === rowKey) continue;
+        const entry = prev[keyNum];
+        if (!entry || entry.state?.kind === 'internal_dup_secondary') continue;
+        next[keyNum] = entry;
       }
-      return reindexed;
+      return next;
     });
   };
 
@@ -336,7 +396,19 @@ export const AdapterItem = memo(({ adapter, isSaving, onUpdate, onSave, onReques
   const handleIpChange = (newIp: string) => {
     primaryConflictReqRef.current += 1;
     if (isCheckingConflict) setIsCheckingConflict(false);
-    if (conflictResult) setConflictResult(null);
+    if (conflictState) setConflictState(null);
+    setSecConflictStates(prev => {
+      let changed = false;
+      const next = { ...prev };
+      for (const keyStr of Object.keys(next)) {
+        const k = Number(keyStr);
+        if (next[k]?.state?.kind === 'internal_dup_primary') {
+          delete next[k];
+          changed = true;
+        }
+      }
+      return changed ? next : prev;
+    });
     if (!smartHelperEnabled) {
       onUpdate(adapter.id, 'ipAddress', newIp);
       return;
@@ -379,6 +451,7 @@ export const AdapterItem = memo(({ adapter, isSaving, onUpdate, onSave, onReques
     }
   };
 
+  const primaryConflict = resolveConflictDisplay(conflictState);
   const isVirtual = adapter.type === 'Virtual' || adapter.isVirtual === true || isVirtualAdapter(adapter.name, adapter.type, adapter.description, adapter.isVirtual, adapter.macAddress);
 
   return (
@@ -462,7 +535,7 @@ export const AdapterItem = memo(({ adapter, isSaving, onUpdate, onSave, onReques
                 secGlobalGenRef.current += 1;
                 secConflictGenRef.current = {};
                 setIsCheckingConflict(false);
-                setConflictResult(null);
+                setConflictState(null);
                 setSecConflictStates({});
                 onUpdate(adapter.id, 'isDhcp', true);
               }}
@@ -557,9 +630,9 @@ export const AdapterItem = memo(({ adapter, isSaving, onUpdate, onSave, onReques
               onClick={handleCheckConflict}
               disabled={!adapter.ipAddress || isCheckingConflict || adapter.isDhcp || !adapter.isEnabled || isSaving}
               className={`inline-flex items-center gap-1 text-[8px] font-semibold px-1 py-0.2 rounded transition-all cursor-pointer ${
-                conflictResult?.is_conflict 
+                primaryConflict?.isConflict 
                   ? 'bg-red-500/10 text-red-500 border border-red-500/30'
-                  : conflictResult && !conflictResult.is_conflict
+                  : primaryConflict && !primaryConflict.isConflict
                   ? 'bg-emerald-500/10 text-emerald-600 dark:text-emerald-400 border border-emerald-500/30'
                   : 'text-text-muted hover:text-primary hover:bg-primary/5'
               } disabled:opacity-40 disabled:cursor-not-allowed`}
@@ -567,9 +640,9 @@ export const AdapterItem = memo(({ adapter, isSaving, onUpdate, onSave, onReques
             >
               {isCheckingConflict ? (
                 <RefreshCw size={8} className="animate-spin text-amber-500" />
-              ) : conflictResult?.is_conflict ? (
+              ) : primaryConflict?.isConflict ? (
                 <AlertTriangle size={8} className="text-red-500" />
-              ) : conflictResult && !conflictResult.is_conflict ? (
+              ) : primaryConflict && !primaryConflict.isConflict ? (
                 <CheckCircle2 size={8} className="text-emerald-500" />
               ) : (
                 <ShieldCheck size={8} />
@@ -583,16 +656,16 @@ export const AdapterItem = memo(({ adapter, isSaving, onUpdate, onSave, onReques
             onChange={(e) => handleIpChange(e.target.value)}
             disabled={isSaving || adapter.isDhcp || !adapter.isEnabled}
             className={`input-field font-mono py-1 px-2 text-[10px] ${
-              conflictResult?.is_conflict ? 'border-red-500 focus:border-red-500 bg-red-500/5' : ''
+              primaryConflict?.isConflict ? 'border-red-500 focus:border-red-500 bg-red-500/5' : ''
             }`}
             placeholder="192.168.1.100"
             spellCheck={false}
           />
-          {conflictResult && (
+          {primaryConflict && (
             <p className={`text-[8px] mt-0.5 leading-tight truncate ${
-              conflictResult.is_conflict ? 'text-red-500 font-bold' : 'text-emerald-600 dark:text-emerald-400'
-            }`} title={conflictResult.message}>
-              {conflictResult.message}
+              primaryConflict.isConflict ? 'text-red-500 font-bold' : 'text-emerald-600 dark:text-emerald-400'
+            }`} title={primaryConflict.message}>
+              {primaryConflict.message}
             </p>
           )}
         </div>
@@ -689,10 +762,12 @@ export const AdapterItem = memo(({ adapter, isSaving, onUpdate, onSave, onReques
           {adapter.additionalIps && adapter.additionalIps.length > 0 && (
             <div className="space-y-1.5 mt-1">
               {adapter.additionalIps.map((sec, idx) => {
-                const secConflict = secConflictStates[idx];
+                const rowKey = secRowKeysRef.current[idx] ?? idx;
+                const secConflict = secConflictStates[rowKey];
+                const secDisplay = resolveConflictDisplay(secConflict?.state);
                 return (
                   <div 
-                    key={idx}
+                    key={rowKey}
                     className="p-1.5 rounded-md bg-[var(--input-bg)] border border-[var(--border)] flex flex-col gap-1 transition-all"
                   >
                     <div className="flex items-center justify-between gap-1">
@@ -706,12 +781,12 @@ export const AdapterItem = memo(({ adapter, isSaving, onUpdate, onSave, onReques
                         {/* Conflict check button for secondary IP */}
                         <button
                           type="button"
-                          onClick={() => handleCheckSecondaryConflict(idx, sec.ipAddress)}
+                          onClick={() => handleCheckSecondaryConflict(idx, rowKey, sec.ipAddress)}
                           disabled={!sec.ipAddress || secConflict?.checking || isSaving}
                           className={`inline-flex items-center gap-1 text-[8px] font-semibold px-1 py-0.5 rounded transition-all cursor-pointer ${
-                            secConflict?.result?.is_conflict 
+                            secDisplay?.isConflict 
                               ? 'bg-red-500/10 text-red-500 border border-red-500/30'
-                              : secConflict?.result && !secConflict.result.is_conflict
+                              : secDisplay && !secDisplay.isConflict
                               ? 'bg-emerald-500/10 text-emerald-600 dark:text-emerald-400 border border-emerald-500/30'
                               : 'text-text-muted hover:text-primary hover:bg-primary/5 border border-transparent'
                           } disabled:opacity-40 disabled:cursor-not-allowed`}
@@ -719,9 +794,9 @@ export const AdapterItem = memo(({ adapter, isSaving, onUpdate, onSave, onReques
                         >
                           {secConflict?.checking ? (
                             <RefreshCw size={8} className="animate-spin text-amber-500" />
-                          ) : secConflict?.result?.is_conflict ? (
+                          ) : secDisplay?.isConflict ? (
                             <AlertTriangle size={8} className="text-red-500" />
-                          ) : secConflict?.result && !secConflict.result.is_conflict ? (
+                          ) : secDisplay && !secDisplay.isConflict ? (
                             <CheckCircle2 size={8} className="text-emerald-500" />
                           ) : (
                             <ShieldCheck size={8} />
@@ -732,7 +807,7 @@ export const AdapterItem = memo(({ adapter, isSaving, onUpdate, onSave, onReques
                         {/* Remove secondary IP button */}
                         <button
                           type="button"
-                          onClick={() => handleRemoveSecondaryIp(idx)}
+                          onClick={() => handleRemoveSecondaryIp(idx, rowKey)}
                           disabled={isSaving}
                           className="p-1 text-red-500 hover:text-red-600 hover:bg-red-50 dark:hover:bg-red-950/40 rounded transition-all cursor-pointer active:scale-95 disabled:opacity-40 disabled:cursor-not-allowed"
                           title={t('removeSecondaryIp')}
@@ -748,11 +823,11 @@ export const AdapterItem = memo(({ adapter, isSaving, onUpdate, onSave, onReques
                         <input
                           type="text"
                           value={sec.ipAddress}
-                          onChange={(e) => handleUpdateSecondaryIp(idx, 'ipAddress', e.target.value)}
+                          onChange={(e) => handleUpdateSecondaryIp(idx, rowKey, 'ipAddress', e.target.value)}
                           disabled={isSaving}
                           placeholder="192.168.2.100"
                           className={`input-field font-mono py-1 px-2 text-[10px] w-full ${
-                            secConflict?.result?.is_conflict ? 'border-red-500 bg-red-500/5' : ''
+                            secDisplay?.isConflict ? 'border-red-500 bg-red-500/5' : ''
                           }`}
                           spellCheck={false}
                         />
@@ -761,18 +836,18 @@ export const AdapterItem = memo(({ adapter, isSaving, onUpdate, onSave, onReques
                         <label className="text-[8px] font-bold text-text-muted uppercase mb-0.5 block">{t('subnetMask')}</label>
                         <SubnetMaskSelector
                           value={sec.subnetMask}
-                          onChange={(val) => handleUpdateSecondaryIp(idx, 'subnetMask', val)}
+                          onChange={(val) => handleUpdateSecondaryIp(idx, rowKey, 'subnetMask', val)}
                           disabled={isSaving}
                           placeholder="255.255.255.0"
                         />
                       </div>
                     </div>
 
-                    {secConflict?.result && (
+                    {secDisplay && (
                       <p className={`text-[8px] leading-tight truncate px-0.5 ${
-                        secConflict.result.is_conflict ? 'text-red-500 font-bold' : 'text-emerald-600 dark:text-emerald-400'
-                      }`} title={secConflict.result.message}>
-                        {secConflict.result.message}
+                        secDisplay.isConflict ? 'text-red-500 font-bold' : 'text-emerald-600 dark:text-emerald-400'
+                      }`} title={secDisplay.message}>
+                        {secDisplay.message}
                       </p>
                     )}
                   </div>

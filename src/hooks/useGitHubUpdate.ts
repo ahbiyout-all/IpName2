@@ -1,11 +1,17 @@
 import { useState, useEffect, useCallback, useRef, useMemo } from 'react';
 import { safeStorage } from '../lib/storage';
 import { useLanguage } from '../contexts/LanguageContext';
+import { isTauriEnv } from '../lib/powershell';
+import type { InstallEnvironmentInfo, SelfUpdateStage, UpdateProgressEvent } from '../types';
 
-export const CURRENT_VERSION = '1.13.14';
+export const CURRENT_VERSION = '1.14.0';
 export const GITHUB_OWNER = 'AhBiYout-all';
 export const GITHUB_REPO = 'IpName2';
 export const GITHUB_REPO_URL = `https://github.com/${GITHUB_OWNER}/${GITHUB_REPO}`;
+
+const AUTO_SELF_UPDATE_KEY = 'ipname_auto_self_update';
+const LAST_SELF_UPDATED_VER_KEY = 'ipname_last_self_updated_version';
+const LAST_SELF_UPDATED_AT_KEY = 'ipname_last_self_updated_at';
 
 export interface ReleaseAsset {
   name: string;
@@ -20,6 +26,15 @@ export interface GitHubReleaseInfo {
   body: string;
   htmlUrl: string;
   downloadUrl?: string;
+  setupDownloadUrl?: string;
+  setupAssetName?: string;
+  setupAssetSize?: number;
+  portableExeDownloadUrl?: string;
+  portableExeAssetName?: string;
+  portableExeAssetSize?: number;
+  portableZipDownloadUrl?: string;
+  portableZipAssetName?: string;
+  portableZipAssetSize?: number;
   publishedAt?: string;
   publishedAtIso?: string;
 }
@@ -44,7 +59,17 @@ export function isNewerVersion(remoteVer: string, currentVer: string): boolean {
   return false;
 }
 
-export function useGitHubUpdate() {
+function wasRecentlySelfUpdated(remoteVersion: string): boolean {
+  const lastVer = safeStorage.getItem(LAST_SELF_UPDATED_VER_KEY);
+  const lastAtRaw = safeStorage.getItem(LAST_SELF_UPDATED_AT_KEY);
+  if (!lastVer || !lastAtRaw || lastVer !== remoteVersion) return false;
+  const elapsedMs = Date.now() - Number(lastAtRaw);
+  return Number.isFinite(elapsedMs) && elapsedMs >= 0 && elapsedMs < 10 * 60 * 1000;
+}
+
+export function useGitHubUpdate(
+  onNotify?: (message: string, type: 'success' | 'error' | 'info') => void
+) {
   const { language, t } = useLanguage();
   const [isChecking, setIsChecking] = useState(false);
   const [updateAvailable, setUpdateAvailable] = useState(false);
@@ -53,9 +78,28 @@ export function useGitHubUpdate() {
   const [lastCheckedTime, setLastCheckedTime] = useState<string | null>(null);
   const [statusKey, setStatusKey] = useState<UpdateStatusKey>(null);
 
+  const [installEnv, setInstallEnv] = useState<InstallEnvironmentInfo | null>(null);
+  const [autoSelfUpdate, setAutoSelfUpdateState] = useState<boolean>(() => {
+    const saved = safeStorage.getItem(AUTO_SELF_UPDATE_KEY);
+    return saved === null ? true : saved === 'true';
+  });
+  const [countdownSeconds, setCountdownSeconds] = useState<number | null>(null);
+  const [updateStage, setUpdateStage] = useState<SelfUpdateStage>('idle');
+  const [downloadProgress, setDownloadProgress] = useState<{
+    downloadedBytes: number;
+    totalBytes: number;
+    percent: number;
+  }>({ downloadedBytes: 0, totalBytes: 0, percent: 0 });
+  const [updateError, setUpdateError] = useState<string | null>(null);
+
   const isMountedRef = useRef(true);
   const checkGenRef = useRef(0);
   const activeControllerRef = useRef<AbortController | null>(null);
+  const isUpdatingRef = useRef(false);
+  const updateStageRef = useRef<SelfUpdateStage>('idle');
+  const onNotifyRef = useRef(onNotify);
+  onNotifyRef.current = onNotify;
+  updateStageRef.current = updateStage;
 
   useEffect(() => {
     isMountedRef.current = true;
@@ -65,6 +109,201 @@ export function useGitHubUpdate() {
       activeControllerRef.current = null;
     };
   }, []);
+
+  useEffect(() => {
+    if (isTauriEnv()) {
+      import('@tauri-apps/api/core')
+        .then(({ invoke }) => invoke<InstallEnvironmentInfo>('get_update_environment'))
+        .then((env) => {
+          if (isMountedRef.current) {
+            setInstallEnv(env);
+          }
+        })
+        .catch(() => {});
+    } else {
+      setInstallEnv({
+        mode: 'portable-single',
+        exePath: 'IpName2.exe',
+        exeDir: '.',
+        hasNativeDll: false,
+        isDevBuild: false
+      });
+    }
+  }, []);
+
+  const setAutoSelfUpdate = useCallback((enabled: boolean) => {
+    setAutoSelfUpdateState(enabled);
+    safeStorage.setItem(AUTO_SELF_UPDATE_KEY, enabled ? 'true' : 'false');
+    if (!enabled && updateStageRef.current === 'countdown') {
+      setCountdownSeconds(null);
+      setUpdateStage('idle');
+    }
+  }, []);
+
+  const resolveBestTargetAsset = useCallback(
+    (release: GitHubReleaseInfo | null, env: InstallEnvironmentInfo | null) => {
+      if (!release) return null;
+
+      if (env?.mode === 'installed') {
+        if (release.setupDownloadUrl) {
+          return { url: release.setupDownloadUrl, kind: 'setup' as const };
+        }
+        if (release.portableExeDownloadUrl) {
+          return { url: release.portableExeDownloadUrl, kind: 'portable-single' as const };
+        }
+      } else if (env?.mode === 'portable-bundle') {
+        if (release.portableZipDownloadUrl) {
+          return { url: release.portableZipDownloadUrl, kind: 'portable-bundle' as const };
+        }
+        if (release.portableExeDownloadUrl) {
+          return { url: release.portableExeDownloadUrl, kind: 'portable-single' as const };
+        }
+        if (release.setupDownloadUrl) {
+          return { url: release.setupDownloadUrl, kind: 'setup' as const };
+        }
+      } else {
+        if (release.portableExeDownloadUrl) {
+          return { url: release.portableExeDownloadUrl, kind: 'portable-single' as const };
+        }
+        if (release.setupDownloadUrl) {
+          return { url: release.setupDownloadUrl, kind: 'setup' as const };
+        }
+      }
+
+      if (release.downloadUrl && release.downloadUrl.endsWith('.exe')) {
+        const isSetup = /setup/i.test(release.downloadUrl);
+        return {
+          url: release.downloadUrl,
+          kind: isSetup ? ('setup' as const) : ('portable-single' as const)
+        };
+      }
+      return null;
+    },
+    []
+  );
+
+  const startSelfUpdate = useCallback(async () => {
+    if (isUpdatingRef.current || !rawRelease) return;
+
+    const targetAsset = resolveBestTargetAsset(rawRelease, installEnv);
+    if (!targetAsset) {
+      setUpdateStage('error');
+      setUpdateError(t('updateStageError'));
+      return;
+    }
+
+    setCountdownSeconds(null);
+    setUpdateError(null);
+
+    if (!isTauriEnv()) {
+      isUpdatingRef.current = true;
+      setUpdateStage('downloading');
+      setDownloadProgress({ downloadedBytes: 4200000, totalBytes: 15200000, percent: 35 });
+      setTimeout(() => {
+        if (!isMountedRef.current || !isUpdatingRef.current) return;
+        setDownloadProgress({ downloadedBytes: 15200000, totalBytes: 15200000, percent: 100 });
+        setUpdateStage('verifying');
+        setTimeout(() => {
+          if (!isMountedRef.current || !isUpdatingRef.current) return;
+          isUpdatingRef.current = false;
+          setUpdateStage('idle');
+          onNotifyRef.current?.(t('selfUpdateWebPreviewNotice'), 'info');
+        }, 700);
+      }, 650);
+      return;
+    }
+
+    if (installEnv?.isDevBuild) {
+      setUpdateStage('error');
+      setUpdateError(t('selfUpdateDevBuildBlocked'));
+      return;
+    }
+
+    isUpdatingRef.current = true;
+    setUpdateStage('downloading');
+    setDownloadProgress({ downloadedBytes: 0, totalBytes: 0, percent: 0 });
+
+    let unlisten: (() => void) | null = null;
+    try {
+      const [{ invoke }, { listen }] = await Promise.all([
+        import('@tauri-apps/api/core'),
+        import('@tauri-apps/api/event')
+      ]);
+
+      unlisten = await listen<UpdateProgressEvent>('self-update-progress', (event) => {
+        if (!isMountedRef.current) return;
+        const p = event.payload;
+        setDownloadProgress({
+          downloadedBytes: p.downloadedBytes,
+          totalBytes: p.totalBytes,
+          percent: p.percent
+        });
+        if (p.stage === 'downloading') setUpdateStage('downloading');
+        else if (p.stage === 'verifying') setUpdateStage('verifying');
+        else if (p.stage === 'installing') setUpdateStage('installing');
+        else if (p.stage === 'relaunching') setUpdateStage('relaunching');
+      });
+
+      safeStorage.setItem(LAST_SELF_UPDATED_VER_KEY, rawRelease.version);
+      safeStorage.setItem(LAST_SELF_UPDATED_AT_KEY, String(Date.now()));
+
+      await invoke('perform_self_update', {
+        downloadUrl: targetAsset.url,
+        targetVersion: rawRelease.version,
+        assetKind: targetAsset.kind
+      });
+    } catch (err: any) {
+      if (!isMountedRef.current) return;
+      const errMsg = typeof err === 'string' ? err : err?.message || String(err);
+      if (errMsg === 'UPDATE_CANCELLED') {
+        setUpdateStage('idle');
+        setUpdateError(null);
+      } else {
+        setUpdateStage('error');
+        setUpdateError(errMsg || t('updateStageError'));
+      }
+    } finally {
+      if (unlisten) {
+        unlisten();
+      }
+      isUpdatingRef.current = false;
+    }
+  }, [rawRelease, installEnv, resolveBestTargetAsset, t]);
+
+  const pauseCountdown = useCallback(() => {
+    setCountdownSeconds(null);
+    if (updateStageRef.current === 'countdown') {
+      setUpdateStage('idle');
+    }
+  }, []);
+
+  const cancelSelfUpdate = useCallback(async () => {
+    setCountdownSeconds(null);
+    if (isUpdatingRef.current && isTauriEnv()) {
+      try {
+        const { invoke } = await import('@tauri-apps/api/core');
+        await invoke('cancel_self_update');
+      } catch {}
+    }
+    isUpdatingRef.current = false;
+    setUpdateStage('idle');
+    setUpdateError(null);
+    onNotifyRef.current?.(t('selfUpdateCancelledToast'), 'info');
+  }, [t]);
+
+  useEffect(() => {
+    if (updateStage !== 'countdown' || countdownSeconds === null) return;
+    if (countdownSeconds <= 0) {
+      startSelfUpdate();
+      return;
+    }
+    const timer = setTimeout(() => {
+      if (isMountedRef.current && updateStageRef.current === 'countdown') {
+        setCountdownSeconds(prev => (prev !== null ? prev - 1 : null));
+      }
+    }, 1000);
+    return () => clearTimeout(timer);
+  }, [updateStage, countdownSeconds, startSelfUpdate]);
 
   const checkUpdate = useCallback(async (manual = false) => {
     const gen = ++checkGenRef.current;
@@ -89,7 +328,6 @@ export function useGitHubUpdate() {
       if (!isMountedRef.current || checkGenRef.current !== gen) return;
 
       if (!response.ok) {
-        // If 404 (no releases published yet), handle gracefully
         if (response.status === 404) {
           if (manual) {
             setStatusKey('no_releases');
@@ -106,19 +344,18 @@ export function useGitHubUpdate() {
       const tagName: string = data.tag_name || '';
       const remoteVersion = tagName.replace(/^v/i, '');
 
-      // Prioritize primary Setup installer (*Setup*.exe / .msi) over portable executables
-      let downloadUrl = data.html_url;
-      if (Array.isArray(data.assets) && data.assets.length > 0) {
-        const installerAsset =
-          data.assets.find((a: ReleaseAsset) => /setup.*\.exe$/i.test(a.name)) ||
-          data.assets.find((a: ReleaseAsset) =>
-            (a.name.endsWith('.exe') && !/portable/i.test(a.name)) || a.name.endsWith('.msi')
-          ) ||
-          data.assets.find((a: ReleaseAsset) => a.name.endsWith('.exe'));
-        if (installerAsset?.browser_download_url) {
-          downloadUrl = installerAsset.browser_download_url;
-        }
-      }
+      const assets: ReleaseAsset[] = Array.isArray(data.assets) ? data.assets : [];
+      const setupAsset =
+        assets.find((a) => /setup.*\.exe$/i.test(a.name)) ||
+        assets.find((a) => (a.name.endsWith('.exe') && !/portable/i.test(a.name)) || a.name.endsWith('.msi'));
+      const portableExeAsset = assets.find((a) => /portable.*\.exe$/i.test(a.name));
+      const portableZipAsset = assets.find((a) => /portable.*\.zip$/i.test(a.name));
+      const fallbackExeAsset = assets.find((a) => a.name.endsWith('.exe'));
+
+      const downloadUrl =
+        setupAsset?.browser_download_url ||
+        fallbackExeAsset?.browser_download_url ||
+        data.html_url;
 
       const releaseInfo: GitHubReleaseInfo = {
         version: remoteVersion,
@@ -127,20 +364,52 @@ export function useGitHubUpdate() {
         body: data.body || '',
         htmlUrl: data.html_url || GITHUB_REPO_URL,
         downloadUrl,
+        setupDownloadUrl: setupAsset?.browser_download_url,
+        setupAssetName: setupAsset?.name,
+        setupAssetSize: setupAsset?.size,
+        portableExeDownloadUrl: portableExeAsset?.browser_download_url || fallbackExeAsset?.browser_download_url,
+        portableExeAssetName: portableExeAsset?.name || fallbackExeAsset?.name,
+        portableExeAssetSize: portableExeAsset?.size ?? fallbackExeAsset?.size,
+        portableZipDownloadUrl: portableZipAsset?.browser_download_url,
+        portableZipAssetName: portableZipAsset?.name,
+        portableZipAssetSize: portableZipAsset?.size,
         publishedAtIso: data.published_at || undefined
       };
 
       setRawRelease(releaseInfo);
-      setLastCheckedTime(new Date().toLocaleTimeString());
+      const checkedLocale = language === 'ko' ? 'ko-KR' : language === 'ja' ? 'ja-JP' : language === 'zh' ? 'zh-CN' : 'en-US';
+      setLastCheckedTime(new Date().toLocaleTimeString(checkedLocale));
 
       const hasNewVersion = isNewerVersion(remoteVersion, CURRENT_VERSION);
 
       if (hasNewVersion) {
         setUpdateAvailable(true);
-        // Check if user skipped this specific version
         const skippedVersion = safeStorage.getItem('ipname_skipped_update_version');
-        if (manual || skippedVersion !== remoteVersion) {
+        const isSkipped = skippedVersion === remoteVersion;
+        if (manual || !isSkipped) {
           setIsModalOpen(true);
+        }
+
+        // Auto-recognize and trigger 5s self-replacement countdown on real Windows release runtime
+        if (
+          autoSelfUpdate &&
+          !isSkipped &&
+          !wasRecentlySelfUpdated(remoteVersion) &&
+          !isUpdatingRef.current &&
+          isTauriEnv()
+        ) {
+          let currentEnv = installEnv;
+          if (!currentEnv) {
+            try {
+              const { invoke } = await import('@tauri-apps/api/core');
+              currentEnv = await invoke<InstallEnvironmentInfo>('get_update_environment');
+              if (isMountedRef.current) setInstallEnv(currentEnv);
+            } catch {}
+          }
+          if (!currentEnv?.isDevBuild && resolveBestTargetAsset(releaseInfo, currentEnv)) {
+            setUpdateStage('countdown');
+            setCountdownSeconds(5);
+          }
         }
       } else {
         setUpdateAvailable(false);
@@ -165,9 +434,20 @@ export function useGitHubUpdate() {
         setIsChecking(false);
       }
     }
-  }, []);
+  }, [language, autoSelfUpdate, installEnv, resolveBestTargetAsset]);
 
   const dismissUpdate = useCallback((skipCurrent = false) => {
+    if (
+      updateStageRef.current === 'verifying' ||
+      updateStageRef.current === 'installing' ||
+      updateStageRef.current === 'relaunching'
+    ) {
+      return;
+    }
+    if (updateStageRef.current === 'countdown') {
+      setCountdownSeconds(null);
+      setUpdateStage('idle');
+    }
     setIsModalOpen(false);
     if (skipCurrent && rawRelease?.version) {
       safeStorage.setItem('ipname_skipped_update_version', rawRelease.version);
@@ -229,6 +509,16 @@ export function useGitHubUpdate() {
     dismissUpdate,
     lastCheckedTime,
     statusMessage,
-    repoUrl: GITHUB_REPO_URL
+    repoUrl: GITHUB_REPO_URL,
+    installEnv,
+    autoSelfUpdate,
+    setAutoSelfUpdate,
+    countdownSeconds,
+    updateStage,
+    downloadProgress,
+    updateError,
+    startSelfUpdate,
+    cancelSelfUpdate,
+    pauseCountdown
   };
 }

@@ -1,4 +1,5 @@
 @import "tailwindcss";
+@custom-variant dark (&:where([data-theme="dark"], [data-theme="dark"] *));
 
 @theme {
   --font-sans: 'SF Pro Text', -apple-system, BlinkMacSystemFont, sans-serif;
@@ -211,3 +212,69 @@ body {
 .btn-secondary:hover {
   opacity: 0.8;
 }
+
+/* Hide scrollbars cleanly while retaining horizontal/vertical scroll behavior */
+.no-scrollbar {
+  -ms-overflow-style: none;
+  scrollbar-width: none;
+}
+.no-scrollbar::-webkit-scrollbar {
+  display: none;
+}
+
+@keyframes spin-slow {
+  from {
+    transform: rotate(0deg);
+  }
+  to {
+    transform: rotate(360deg);
+  }
+}
+
+.animate-spin-slow {
+  animation: spin-slow 8s linear infinite;
+}
+
+@keyframes ipname-fade-in {
+  from {
+    opacity: 0;
+  }
+  to {
+    opacity: 1;
+  }
+}
+
+@keyframes ipname-zoom-fade-in {
+  from {
+    opacity: 0;
+    transform: scale(0.95);
+  }
+  to {
+    opacity: 1;
+    transform: scale(1);
+  }
+}
+
+@keyframes ipname-slide-top-fade-in {
+  from {
+    opacity: 0;
+    transform: translateY(-6px);
+  }
+  to {
+    opacity: 1;
+    transform: translateY(0);
+  }
+}
+
+.animate-in.fade-in.zoom-in-95 {
+  animation: ipname-zoom-fade-in 0.16s ease-out both;
+}
+
+.animate-in.fade-in:not(.zoom-in-95):not(.slide-in-from-top-2) {
+  animation: ipname-fade-in 0.18s ease-out both;
+}
+
+.animate-in.slide-in-from-top-2 {
+  animation: ipname-slide-top-fade-in 0.18s ease-out both;
+}
+

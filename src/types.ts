@@ -76,3 +76,27 @@ export interface NativeIpClassification {
   is_routable: boolean;
 }
 
+export interface InstallEnvironmentInfo {
+  mode: 'installed' | 'portable-bundle' | 'portable-single' | 'dev';
+  exePath: string;
+  exeDir: string;
+  hasNativeDll: boolean;
+  isDevBuild: boolean;
+}
+
+export type SelfUpdateStage =
+  | 'idle'
+  | 'countdown'
+  | 'downloading'
+  | 'verifying'
+  | 'installing'
+  | 'relaunching'
+  | 'error';
+
+export interface UpdateProgressEvent {
+  stage: 'downloading' | 'verifying' | 'installing' | 'relaunching' | 'cancelled' | 'error';
+  downloadedBytes: number;
+  totalBytes: number;
+  percent: number;
+  detail: string;
+}

@@ -330,3 +330,27 @@ This document tracks high-priority features, reliability fixes, and architecture
   3. Preserve full Windows Add/Remove Programs registration (`Uninstallable=yes`, `CreateUninstallRegKey=yes`, `VersionInfo*`) and firewall cleanup (`[UninstallRun]`/`[UninstallDelete]`).
   4. Synchronize Triple Lockstep version `1.13.14` across all 10 targets, CI release notes, multilingual READMEs, and documentation.
 - **Validation**: Triple Lockstep version `1.13.14` synchronized across all 10 targets; 6-stage `verify-core-files.cjs` (52 core files), Vite production build, and TypeScript lint verified.
+
+#### [ROADMAP-031] Round 8 Self-Reflection & Deep Audit: Theme Variant, Localized Diagnostics, Stable Keys & Win32/Installer Parity (v1.13.15)
+- **Priority**: P1
+- **Status**: VERIFIED
+- **Target Files**: `src/index.css`, `src/App.tsx`, `src/components/*`, `src/hooks/*`, `src/i18n/translations.ts`, `src-tauri/src/windows_native.rs`, `native/ipname_core/src/ipname_core.c`, `installer/setup.iss`, `docs/*`, `README*.md`
+- **Description**: Resolve Tailwind v4 `@custom-variant dark` and missing utility/keyframe definitions, wire `UpdateModal` `isChecking` feedback and modal ARIA semantics, eliminate hardcoded Korean leaks in Ping/ARP diagnostics across 4 languages, stabilize secondary IP row keys (`secRowKeysRef`), harden `toggleAdapterEnabled` rollback & `isWifiAdapter`/`isFilterOrPseudoAdapter` matching in `useSystemConfig.ts`, align Win32/C99 `vSwitch`/Wi-Fi/ICMP `GetLastError` handling, and localize Inno Setup shortcut/firewall labels.
+- **Acceptance Criteria**:
+  1. Restore `@custom-variant dark`, `.no-scrollbar`, `spin-slow`, `.animate-in`, synchronous `Header.tsx` theme initialization, accessible modal attributes (`role="dialog" aria-modal="true"`), and `UpdateModal` `isChecking` spinner.
+  2. Localize all Ping/ARP diagnostic states (`PingDisplayState`, `ConflictDisplayState`) and timestamps across `ko`/`en`/`ja`/`zh`, and replace mutable `additionalIps` index keys with monotonic `rowKey` references.
+  3. Synchronize `vSwitch`/Wi-Fi classification and `IcmpSendEcho` `GetLastError` handling across `windows_native.rs`, `ipname_core.c`, and `useSystemConfig.ts`, and localize `[Icons]`/`[Run]` labels in `installer/setup.iss`.
+  4. Synchronize Triple Lockstep version `1.13.15` across all 10 targets, multilingual READMEs, and documentation.
+- **Validation**: Triple Lockstep version `1.13.15` synchronized across all 10 targets; 6-stage `verify-core-files.cjs` (52 core files), Vite production build, and TypeScript lint verified.
+
+#### [ROADMAP-032] Self-Replacing & Auto-Relaunching Auto-Update Module (v1.14.0)
+- **Priority**: P1
+- **Status**: VERIFIED
+- **Target Files**: `src-tauri/src/updater.rs`, `src-tauri/src/lib.rs`, `src/hooks/useGitHubUpdate.ts`, `src/components/UpdateModal.tsx`, `src/components/Modal.tsx`, `src/App.tsx`, `src/types.ts`, `src/i18n/translations.ts`, `scripts/github/core-manifest.json`, `docs/*`, `README*.md`
+- **Description**: Implement an end-to-end Windows self-update module that automatically recognizes newer GitHub Releases, selects the matching asset for installed (`_Setup.exe`), portable bundle (`_Portable.zip`), or portable standalone (`_Portable.exe`) deployments, downloads with real-time progress events, verifies PE/ZIP signatures, safely self-replaces the running binary via a detached helper with rollback protection, and automatically relaunches the updated application.
+- **Acceptance Criteria**:
+  1. Detect runtime install mode (`installed` via `unins000.exe`/registry vs `portable-bundle` vs `portable-single` vs `dev`) in `src-tauri/src/updater.rs` and enforce HTTPS GitHub host allowlisting plus `MZ`/`PK` binary header verification.
+  2. Stream download progress (`self-update-progress`) with cancel support (`cancel_self_update`), exit cleanly (`app.exit(0)`), replace running binary (or run silent Inno Setup upgrade) with `.ipname_bak` rollback safety, and automatically relaunch the updated app.
+  3. Trigger a 5-second grace countdown upon recognizing an update when auto self-update is enabled, lock modal close during critical replacement (`preventClose`), prevent restart loops (`ipname_last_self_updated_*`), and translate all UI/progress states across `ko`/`en`/`ja`/`zh`.
+  4. Register `src-tauri/src/updater.rs` in `core-manifest.json` (53 essential files) and synchronize version `1.14.0` across all 10 lockstep targets, multilingual READMEs, and documentation.
+- **Validation**: Triple Lockstep version `1.14.0` synchronized across all 10 targets; 6-stage `verify-core-files.cjs` (53 core files), Vite production build, and TypeScript lint verified.

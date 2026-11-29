@@ -83,10 +83,20 @@ const AppContent: React.FC = () => {
     | { type: 'reboot'; id?: string }
     | { type: 'toggle-adapter'; id: string; targetState: boolean; adapterName: string };
 
+  type PingDisplayState =
+    | { kind: 'idle' }
+    | { kind: 'checking' }
+    | { kind: 'success'; latency: string }
+    | { kind: 'timeout' }
+    | { kind: 'unreachable' }
+    | { kind: 'format_error' }
+    | { kind: 'cmd_launched' }
+    | { kind: 'error' };
+
   const [selectedAdapterId, setSelectedAdapterId] = useState<string>('');
   const [confirmAction, setConfirmAction] = useState<ConfirmActionType | null>(null);
   const [adapterFilter, setAdapterFilter] = useState<'all' | 'physical' | 'virtual'>('physical');
-  const [pingStatus, setPingStatus] = useState<string | null>(null);
+  const [pingState, setPingState] = useState<PingDisplayState>({ kind: 'idle' });
   const [isPinging, setIsPinging] = useState(false);
   const pingRequestIdRef = useRef(0);
   const mockPingTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
@@ -112,8 +122,18 @@ const AppContent: React.FC = () => {
     checkUpdate,
     dismissUpdate,
     statusMessage: updateStatusMessage,
-    repoUrl
-  } = useGitHubUpdate();
+    repoUrl,
+    installEnv,
+    autoSelfUpdate,
+    setAutoSelfUpdate,
+    countdownSeconds,
+    updateStage,
+    downloadProgress,
+    updateError,
+    startSelfUpdate,
+    cancelSelfUpdate,
+    pauseCountdown
+  } = useGitHubUpdate(showToast);
 
   // Valid non-placeholder, non-ghost adapters
   const validAdapters = useMemo(() => {
@@ -166,7 +186,7 @@ const AppContent: React.FC = () => {
       mockPingTimerRef.current = null;
     }
     setIsPinging(false);
-    setPingStatus(null);
+    setPingState({ kind: 'idle' });
   }, [selectedAdapter?.id, selectedAdapter?.primaryDns]);
 
   const handleOpenCmd = async () => {
@@ -193,7 +213,7 @@ const AppContent: React.FC = () => {
     }
 
     setIsPinging(true);
-    setPingStatus(t('checking'));
+    setPingState({ kind: 'checking' });
 
     if (isTauriEnv()) {
       try {
@@ -205,27 +225,30 @@ const AppContent: React.FC = () => {
         if (!isMountedRef.current || pingRequestIdRef.current !== reqId) return;
         if (res.success) {
           const latencyStr = `${res.round_trip_time_ms}ms (TTL ${res.time_to_live})`;
-          setPingStatus(latencyStr);
+          setPingState({ kind: 'success', latency: latencyStr });
           showToast(t('pingSuccessToast').replace('{ip}', dnsTarget).replace('{latency}', latencyStr), 'success');
         } else {
-          setPingStatus(t('pingTimeout'));
-          showToast(t('pingFailedToast').replace('{msg}', res.message), 'error');
+          const msgLower = (res.message || '').toLowerCase();
+          const isTimeout = msgLower.includes('timeout') || msgLower.includes('11010') || (res.message || '').includes('타임아웃') || (res.message || '').includes('초과');
+          setPingState({ kind: isTimeout ? 'timeout' : 'unreachable' });
+          const localizedDetail = isTimeout ? t('pingTimeoutDetail') : t('pingUnreachableDetail');
+          showToast(t('pingFailedToast').replace('{msg}', localizedDetail), 'error');
         }
       } catch (e) {
         console.error("Native Ping failed, falling back to CMD:", e);
         if (!isMountedRef.current || pingRequestIdRef.current !== reqId) return;
         if (!/^[a-zA-Z0-9.:-]+$/.test(dnsTarget)) {
-          setPingStatus(t('pingFormatError'));
+          setPingState({ kind: 'format_error' });
           showToast(t('invalidDns'), 'error');
         } else {
           try {
             const { Command } = await import('@tauri-apps/plugin-shell');
             await Command.create('cmd', ['/c', 'start', 'IpName2 Ping', 'cmd.exe', '/k', 'ping', '-t', dnsTarget]).execute();
             if (!isMountedRef.current || pingRequestIdRef.current !== reqId) return;
-            setPingStatus(t('pingCmdLaunched'));
+            setPingState({ kind: 'cmd_launched' });
           } catch {
             if (!isMountedRef.current || pingRequestIdRef.current !== reqId) return;
-            setPingStatus(t('pingErrorStatus'));
+            setPingState({ kind: 'error' });
             showToast(t('applyError'), 'error');
           }
         }
@@ -240,12 +263,33 @@ const AppContent: React.FC = () => {
         mockPingTimerRef.current = null;
         if (!isMountedRef.current || pingRequestIdRef.current !== reqId) return;
         const mockLatency = '8ms (TTL 64)';
-        setPingStatus(mockLatency);
+        setPingState({ kind: 'success', latency: mockLatency });
         showToast(t('pingSuccessMockToast').replace('{ip}', dnsTarget).replace('{latency}', mockLatency), 'success');
         setIsPinging(false);
       }, 400);
     }
   };
+
+  const pingStatusText = useMemo(() => {
+    switch (pingState.kind) {
+      case 'checking':
+        return t('checking');
+      case 'success':
+        return pingState.latency;
+      case 'timeout':
+        return t('pingTimeout');
+      case 'unreachable':
+        return t('pingUnreachable');
+      case 'format_error':
+        return t('pingFormatError');
+      case 'cmd_launched':
+        return t('pingCmdLaunched');
+      case 'error':
+        return t('pingErrorStatus');
+      default:
+        return null;
+    }
+  }, [pingState, t]);
 
   if (!isLoaded) {
     return (
@@ -265,10 +309,10 @@ const AppContent: React.FC = () => {
       />
 
       {pendingComputerName && (
-        <div className="bg-red-100 border border-red-300 text-red-800 px-3 py-2 rounded-lg text-xs flex items-center gap-2 mb-2 shrink-0 shadow-sm animate-in slide-in-from-top-2">
-          <ShieldAlert size={14} className="shrink-0 text-red-600" />
+        <div className="bg-red-100 dark:bg-red-950/50 border border-red-300 dark:border-red-900/60 text-red-800 dark:text-red-200 px-3 py-2 rounded-lg text-xs flex items-center gap-2 mb-2 shrink-0 shadow-sm animate-in slide-in-from-top-2">
+          <ShieldAlert size={14} className="shrink-0 text-red-600 dark:text-red-400" />
           <span>
-            {t('pendingComputerNameNotice')} <strong className="text-red-600 text-[13px] ml-1">{pendingComputerName}</strong>
+            {t('pendingComputerNameNotice')} <strong className="text-red-600 dark:text-red-400 text-[13px] ml-1">{pendingComputerName}</strong>
           </span>
         </div>
       )}
@@ -448,13 +492,13 @@ const AppContent: React.FC = () => {
               >
                 {isPinging ? (
                   <Activity size={15} className="text-primary animate-spin" />
-                ) : pingStatus ? (
+                ) : pingStatusText ? (
                   <Zap size={15} className="text-amber-500 animate-pulse" />
                 ) : (
                   <Activity size={15} className="text-primary" />
                 )}
                 <span className="text-xs font-bold truncate">
-                  {pingStatus ? `Ping: ${pingStatus}` : t('pingPrimaryDns')}
+                  {pingStatusText ? `Ping: ${pingStatusText}` : t('pingPrimaryDns')}
                 </span>
               </button>
             </div>
@@ -522,6 +566,16 @@ const AppContent: React.FC = () => {
             statusMessage={updateStatusMessage}
             repoUrl={repoUrl}
             onSkipVersion={() => dismissUpdate(true)}
+            installEnv={installEnv}
+            autoSelfUpdate={autoSelfUpdate}
+            onToggleAutoSelfUpdate={setAutoSelfUpdate}
+            countdownSeconds={countdownSeconds}
+            updateStage={updateStage}
+            downloadProgress={downloadProgress}
+            updateError={updateError}
+            onStartSelfUpdate={startSelfUpdate}
+            onCancelSelfUpdate={cancelSelfUpdate}
+            onPauseCountdown={pauseCountdown}
           />
         </Suspense>
       )}

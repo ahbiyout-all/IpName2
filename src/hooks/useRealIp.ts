@@ -17,7 +17,8 @@ interface CachedRealIp {
 }
 
 export function useRealIp() {
-  const { t } = useLanguage();
+  const { language, t } = useLanguage();
+  const localeTag = language === 'ko' ? 'ko-KR' : language === 'ja' ? 'ja-JP' : language === 'zh' ? 'zh-CN' : 'en-US';
   const [data, setData] = useState<RealIpInfo>(() => {
     try {
       const cached = safeStorage.getItem(CACHE_KEY);
@@ -32,7 +33,7 @@ export function useRealIp() {
             city: parsed.city,
             asn: parsed.asn,
             status: 'success',
-            lastUpdated: new Date(parsed.timestamp).toLocaleTimeString()
+            lastUpdated: new Date(parsed.timestamp).toLocaleTimeString(localeTag)
           };
         }
       }
@@ -175,7 +176,7 @@ export function useRealIp() {
           city: resolvedCity,
           asn: resolvedAsn,
           status: 'success',
-          lastUpdated: now.toLocaleTimeString()
+          lastUpdated: now.toLocaleTimeString(localeTag)
         };
 
         setData(updatedInfo);
@@ -213,7 +214,7 @@ export function useRealIp() {
       }
       isFetchingRef.current = false;
     }
-  }, [t]);
+  }, [localeTag, t]);
 
   useEffect(() => {
     const cacheAgeMs = Date.now() - cacheTimestampRef.current;

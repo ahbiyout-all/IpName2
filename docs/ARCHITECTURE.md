@@ -1,6 +1,6 @@
 # IpName2 시스템 아키텍처 (System Architecture)
 
-본 문서는 **AhBiYout IpName2 v1.13.14**의 프론트엔드, 데스크톱 런타임(Tauri v2), Win32 Native C++ 계층, 순수 창작 DLL(`ipname_core.dll`), Inno Setup 인스톨러, 포터블 배포 파이프라인, GitHub Releases 실시간 업데이트 및 핵심 파일 관리 파이프라인의 전체 소프트웨어 구조를 기술합니다.
+본 문서는 **AhBiYout IpName2 v1.14.0**의 프론트엔드, 데스크톱 런타임(Tauri v2), Win32 Native C++ 계층, 순수 창작 DLL(`ipname_core.dll`), 셀프 교체·자동 재실행 업데이터(`updater.rs`), Inno Setup 인스톨러, 포터블 배포 파이프라인, GitHub Releases 실시간 업데이트 및 핵심 파일 관리 파이프라인의 전체 소프트웨어 구조를 기술합니다.
 
 ---
 
@@ -68,7 +68,8 @@ IpName2는 **초경량 무설치(Portable)** 실행과 **초고속 오프라인 
 * `src/hooks/useSystemConfig.ts`: 통합 시스템 상태 머신 (어댑터 목록, IP/DNS, 컴퓨터 이름, 저장/토글 핸들러, IPv4 Primary 강제 정렬, 선택 언어 기반 PowerShell 명령별 동적 주석 생성).
 
 ### 2.2. 백엔드 및 Native 계층 (`/src-tauri`)
-* `src-tauri/src/lib.rs`: Tauri IPC 커맨드 라우팅 (`get_system_info`, `get_adapters`, `ping_ipv4`, `calculate_subnet`, `check_ip_conflict`, `check_tcp_port`, `classify_ip`).
+* `src-tauri/src/lib.rs`: Tauri IPC 커맨드 라우팅 (`get_system_info`, `get_adapters`, `ping_ipv4`, `calculate_subnet`, `check_ip_conflict`, `check_tcp_port`, `classify_ip`, `updater::*`).
+* `src-tauri/src/updater.rs`: **셀프 교체 및 자동 재실행 업데이터 엔진**. 실행 형태(`installed` vs `portable-bundle` vs `portable-single` vs `dev`) 자동 판별, GitHub HTTPS 호스트 화이트리스트 검증, 실시간 진행률 스트리밍(`self-update-progress`), `MZ`/`PK` 바이너리 서명 검증, 안전 백업(`.ipname_bak`) 및 분리형 PowerShell 헬퍼(`apply_update.ps1`)를 통한 무중단 셀프 교체·자동 재실행 수행.
 * `src-tauri/src/windows_native.rs`: Windows Win32 API FFI 바인딩. `GetAdaptersAddresses`를 호출하여 어댑터 상태, IP, MAC, 활성화 여부를 마이크로초 단위로 쿼리 (`#[allow(non_snake_case)]` 적용으로 0 Warnings 달성).
 * `src-tauri/tauri.conf.json`: 창 크기(650x920, 최소 650x760), 단일 인스턴스 락, NSIS 타깃 번들 설정.
 * `src-tauri/build.rs`: `tauri_build::WindowsAttributes::new().app_manifest(...)`를 통한 UAC `requireAdministrator` 실행 권한 매니페스트 및 Common Controls v6 내장.
@@ -85,7 +86,7 @@ IpName2는 **초경량 무설치(Portable)** 실행과 **초고속 오프라인 
 ### 2.4. 패키징, GitHub 관리 및 표준화 파이프라인 (`/installer`, `/.github`, `/scripts`, `/docs`)
 * `installer/setup.iss`: Inno Setup 6단계 표준 인스톨러 (실행 앱 강제 종료 ➔ 기존 설치 감지 시 자동 삭제 진행 ➔ MIT 라이선스 선언 ➔ 설치(`DisableDirPage`/`DisableReadyPage` 생략)·Windows 프로그램 추가/제거 정식 등록·방화벽 등록 ➔ 완료 화면 바탕화면 바로가기 체크 ➔ 앱 실행).
 * `.github/workflows/release.yml`: Node.js 24 런타임(`checkout@v5`, `setup-node@v5` npm 캐시, `rust-cache@v2`), `verify-core-files.cjs` + `npm run lint` 선행 Fast-Fail 게이트, Inno Setup 인스톨러(`_Setup.exe`) 및 포터블 패키지(`_Portable.exe`, `_Portable.zip`) 듀얼 릴리스, 배포 후 **최신 3개 릴리즈 바이너리 유지 및 구버전 에셋 자동 정리**(노트·제목·태그 보존) 자동화 (AI Studio Web Sync 및 Git Tag 듀얼 트리거).
-* `scripts/github/core-manifest.json`: 52개 빌드 필수 파일 화이트리스트 및 금지·중복 파일 패턴 정의.
+* `scripts/github/core-manifest.json`: 53개 빌드 필수 파일 화이트리스트 및 금지·중복 파일 패턴 정의.
 * `scripts/github/verify-core-files.cjs`: 작업 트리 실시간 6단계 감사(필수 파일·스크래치 정리·미등록 탐지·시크릿/이메일 스캔·10지점 버전 정합성·로컬 스크립트 격리) 도구.
 * `git-push.bat`: 다단 동적 버전 자동 추출 및 STEP 3 사전 무결성 감사 연동 푸시 파이프라인 (GitHub 원격 업로드 격리).
 * `docs/GITHUB_GUIDE.md` & `docs/BLOGGER_POST.md`: GitHub 저장소 운영·릴리스 템플릿 및 구글 블로거 작성/HTML 모드 배포 문서.
@@ -115,17 +116,18 @@ IpName2는 **초경량 무설치(Portable)** 실행과 **초고속 오프라인 
               경고 배너 및 차단 알림                                         녹색 사용 가능 배지
 ```
 
-### 3.3. GitHub Releases 실시간 자동 업데이트 흐름
+### 3.3. GitHub Releases 실시간 자동 감지·셀프 교체 및 자동 재실행 흐름
 ```
 [앱 시작 / 푸터 클릭] ──> [useGitHubUpdate.ts] ──(GitHub REST API)──> [api.github.com/releases/latest]
                                                                                    │
                                      ┌─────────────────────────────────────────────┴─────────────┐
                                      ▼                                                           ▼
                            [remoteVer > currentVer]                                    [최신 버전 유지 중]
-                        UpdateModal 팝업 창 자동 실행                                   최신 상태 안내 배너
-                        - 버전 차이(v1.13.14 vs vX.Y.Z)
-                        - 전용 인스톨러(_Setup.exe) 최우선 다운로드
-                        - 이번 버전 건너뛰기
+                        UpdateModal 팝업 + 5초 자동 카운트다운                             최신 상태 안내 배너
+                        - 버전 차이(v1.14.0 vs vX.Y.Z)
+                        - get_update_environment (설치형/포터블 번들/포터블 단품)
+                        - perform_self_update ──► 스트리밍 다운로드 + MZ/PK 검증
+                        - apply_update.ps1 ──► 앱 종료(exit 0) ➔ 셀프 교체 ➔ 자동 재실행
 ```
 
 ### 3.4. GitHub 핵심 파일 검증 및 자동 푸시 흐름
@@ -137,7 +139,7 @@ IpName2는 **초경량 무설치(Portable)** 실행과 **초고속 오프라인 
        │
        ▼
 [STEP 3: 6단계 저장소 정밀 감사] (scripts/github/verify-core-files.cjs --clean)
-       ├── 52개 필수 빌드 파일 존재 및 미등록·중복 에셋 탐지
+       ├── 53개 필수 빌드 파일 존재 및 미등록·중복 에셋 탐지
        ├── 시크릿·개인 이메일 유출 스캔 및 10지점 버전 삼중 동기화 검증
        └── 스크래치 파일 및 비표준 락파일(bun.lock 등) 자동 제거
        │
@@ -209,7 +211,7 @@ IpName2는 **초경량 무설치(Portable)** 실행과 **초고속 오프라인 
         ├── 순수 창작 C DLL (Layer-2 ARP SendARP 본인 MAC 오탐 방어)
         ├── 어댑터 Primary IP 정렬 & 물리/가상 NIC 엄격 필터링
         ├── Tauri v2 클린 컴파일 & GitHub Actions Node 24 + 캐시 + Fast-Fail 승급
-        └── 52종 필수 빌드 파일 화이트리스트·시크릿 감사 & 버전 삼중 동기화
+        └── 53종 필수 빌드 파일 화이트리스트·시크릿 감사 & 버전 삼중 동기화
         │
         ▼
 [타 IP Name 애플리케이션 AI 어시스턴트에 원클릭 전달 ➔ 100% 동일 규격 업그레이드 완료]

@@ -1,6 +1,7 @@
 use base64::{Engine as _, engine::general_purpose};
 use std::process::Command;
 
+mod updater;
 mod windows_native;
 
 use windows_native::{SystemInfo, NetworkAdapter, PingResult, SubnetDetails, IpConflictResult, TcpPortResult, IpClassificationResult, AdapterDistinctionResult};
@@ -164,7 +165,10 @@ pub fn run() {
         check_ip_conflict,
         check_tcp_port,
         classify_ip,
-        distinguish_adapter
+        distinguish_adapter,
+        updater::get_update_environment,
+        updater::perform_self_update,
+        updater::cancel_self_update
     ])
 
     .setup(|app| {

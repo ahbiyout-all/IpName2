@@ -407,9 +407,8 @@ pub fn get_adapters_native() -> Result<Vec<NetworkAdapter>, String> {
                 || addr.IfType == 23 // IF_TYPE_PPP
                 || addr.IfType == 28 // IF_TYPE_SLIP
                 || addr.IfType == 142 // IF_TYPE_IPHTTPS
-                || name_lower.starts_with("vswitch")
-                || name_lower.contains("vswitch")
-                || desc_lower.contains("vswitch")
+                || name_lower.contains("loopback")
+                || desc_lower.contains("loopback")
                 || name_lower.contains("-wfp")
                 || name_lower.contains("-npc")
                 || name_lower.contains("-qos")
@@ -525,7 +524,20 @@ pub fn get_adapters_native() -> Result<Vec<NetworkAdapter>, String> {
 
             let r#type = if is_virtual {
                 "Virtual".to_string()
-            } else if addr.IfType == 71 || name_lower.contains("wi-fi") || name_lower.contains("wireless") || desc_lower.contains("wi-fi") || desc_lower.contains("wireless") || name_lower.contains("와이파이") || name_lower.contains("무선") {
+            } else if addr.IfType == 71
+                || name_lower.contains("wi-fi")
+                || desc_lower.contains("wi-fi")
+                || name_lower.contains("wifi")
+                || desc_lower.contains("wifi")
+                || name_lower.contains("wireless")
+                || desc_lower.contains("wireless")
+                || name_lower.contains("wlan")
+                || desc_lower.contains("wlan")
+                || desc_lower.contains("802.11")
+                || name_lower.contains("와이파이")
+                || desc_lower.contains("와이파이")
+                || name_lower.contains("무선")
+                || desc_lower.contains("무선") {
                 "Wi-Fi".to_string()
             } else {
                 "Ethernet".to_string()
@@ -924,17 +936,23 @@ pub fn ping_ipv4_native(target_ip: &str, timeout_ms: u32) -> Result<PingResult, 
             if timeout_ms == 0 { 1000 } else { timeout_ms },
         );
 
+        let last_err = if ret == 0 {
+            windows_sys::Win32::Foundation::GetLastError()
+        } else {
+            0
+        };
+
         IcmpCloseHandle(h_icmp);
 
         if ret != 0 {
             let reply = &*(reply_buf.as_ptr() as *const ICMP_ECHO_REPLY);
             let success = reply.Status == 0;
             let msg = if success {
-                format!("응답 성공: {}ms (TTL: {})", reply.RoundTripTime, reply.Options.Ttl)
+                format!("Reply from {}: {}ms (TTL: {})", target_ip, reply.RoundTripTime, reply.Options.Ttl)
             } else if reply.Status == 11010 {
-                "요청 시간이 초과되었습니다 (타임아웃).".to_string()
+                "Request timed out (11010).".to_string()
             } else {
-                format!("대상에 연결할 수 없습니다 (코드: {}).", reply.Status)
+                format!("Destination host unreachable (code: {}).", reply.Status)
             };
 
             Ok(PingResult {
@@ -944,11 +962,16 @@ pub fn ping_ipv4_native(target_ip: &str, timeout_ms: u32) -> Result<PingResult, 
                 message: msg,
             })
         } else {
+            let msg = if last_err == 11010 || last_err == 0 {
+                "Request timed out (11010).".to_string()
+            } else {
+                format!("Destination host unreachable (code: {}).", last_err)
+            };
             Ok(PingResult {
                 round_trip_time_ms: 0,
                 time_to_live: 0,
                 success: false,
-                message: "요청 시간이 초과되었거나 응답이 없습니다.".to_string(),
+                message: msg,
             })
         }
     }
@@ -1295,8 +1318,13 @@ pub fn distinguish_adapter_native(name: &str, desc: &str, mac: &str, if_type: u3
     let is_wifi = if_type == 71
         || name_lower.contains("wi-fi")
         || desc_lower.contains("wi-fi")
+        || name_lower.contains("wifi")
+        || desc_lower.contains("wifi")
         || name_lower.contains("wireless")
         || desc_lower.contains("wireless")
+        || name_lower.contains("wlan")
+        || desc_lower.contains("wlan")
+        || desc_lower.contains("802.11")
         || name_lower.contains("와이파이")
         || desc_lower.contains("와이파이")
         || name_lower.contains("무선")

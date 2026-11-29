@@ -22,14 +22,12 @@ const THEMES = [
 ];
 
 export const Header: React.FC<HeaderProps> = ({ isAdmin, onReboot, onCheckUpdate, updateAvailable }) => {
-  const [currentTheme, setCurrentTheme] = useState('dark');
+  const [currentTheme, setCurrentTheme] = useState(() => safeStorage.getItem('app-theme') || 'dark');
   const { language, setLanguage, t } = useLanguage();
 
   useEffect(() => {
-    const savedTheme = safeStorage.getItem('app-theme') || 'dark';
-    setCurrentTheme(savedTheme);
-    document.documentElement.setAttribute('data-theme', savedTheme);
-  }, []);
+    document.documentElement.setAttribute('data-theme', currentTheme);
+  }, [currentTheme]);
 
   const handleThemeChange = (themeId: string) => {
     setCurrentTheme(themeId);
@@ -44,14 +42,14 @@ export const Header: React.FC<HeaderProps> = ({ isAdmin, onReboot, onCheckUpdate
   };
 
   return (
-    <header className="mb-2 flex justify-between items-center shrink-0">
-      <div>
+    <header className="mb-2 flex justify-between items-center shrink-0 gap-2">
+      <div className="min-w-0 pr-1">
         <div className={`flex items-center gap-1.5 font-bold text-[9px] uppercase tracking-wider mb-0.5 ${isAdmin ? 'text-primary' : 'text-text-muted'}`}>
           <Shield size={12} />
           <span>{isAdmin ? t('adminMode') : t('standardMode')}</span>
         </div>
         <h1 className="text-lg font-bold tracking-tight leading-none">{t('appTitle')}</h1>
-        <p className="text-[10px] text-text-muted mt-1">{t('appDesc')}</p>
+        <p className="text-[10px] text-text-muted mt-1 truncate">{t('appDesc')}</p>
       </div>
       
       <div className="flex items-center gap-1.5">
@@ -74,7 +72,7 @@ export const Header: React.FC<HeaderProps> = ({ isAdmin, onReboot, onCheckUpdate
         <button
           type="button"
           onClick={onReboot}
-          className="flex items-center gap-1 bg-red-500/10 border border-red-500/20 px-2 py-1 rounded-full shadow-sm text-[10px] font-bold text-red-600 hover:bg-red-500 hover:text-white transition-colors cursor-pointer"
+          className="flex items-center gap-1 bg-red-500/10 border border-red-500/20 px-2 py-1 rounded-full shadow-sm text-[10px] font-bold text-red-600 dark:text-red-400 hover:bg-red-500 hover:text-white transition-colors cursor-pointer shrink-0"
           title={t('rebootSystem')}
         >
           <Power size={12} />

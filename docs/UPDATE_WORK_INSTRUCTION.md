@@ -21,9 +21,9 @@
 1. **창 크기**: 가로(Width) 650px x 세로(Height) 920px (최소 650x760, 하단 푸터까지 단일 화면 내 모든 컨트롤 시인성 최적화, 스크롤 피로도 제거).
 2. **통신 및 개발 포트**: 3030 (`vite.config.ts`, `tauri.conf.json`, `build.bat`, `build.ps1` 통일).
 3. **공식 메타데이터**:
-   - 제작자: AhBiYout (GitHub: https://github.com/ahbiyout-all)
+   - 개발자 / 저작권: AhBiYout (GitHub: https://github.com/ahbiyout-all/IpName2)
    - 공식 블로그: https://ahbiyoutvibe.blogspot.com/
-   - 소속: (주)청운정보시스템 (https://cisnet.co.kr)
+   - 소속: (주)청운정보시스템 ( https://www.cisnet.co.kr )
    - 라이선스: MIT License
 
 ---
@@ -88,7 +88,7 @@
    - `package.json`에서 버전을 동적 추출하고, `git branch -M main` 보정, author 자동 설정(`AhBiYout`), 스테이징 전 자체 캐시 제거(`git rm --cached git-push.bat`), 커밋, `v%APP_VER%` 태그 생성 및 푸시 완결.
    - 배치 파일 내 앰퍼샌드는 반드시 `^&`로 이스케이프하고, 괄호 충돌을 방지하기 위해 라벨 분기(`goto :push_failed`)를 사용할 것.
 3. **6단계 핵심 파일·보안·버전 감사 도구**:
-   - `scripts/github/core-manifest.json` 및 `scripts/github/verify-core-files.cjs`를 통해 52개 필수 빌드 파일 무결성, 중복·스크래치 파일 자동 정화(`--clean`), 미등록 파일 감사, 시크릿/이메일 유출 스캔 및 10지점 버전 삼중 동기화 검증 체계를 구축할 것.
+   - `scripts/github/core-manifest.json` 및 `scripts/github/verify-core-files.cjs`를 통해 53개 필수 빌드 파일 무결성, 중복·스크래치 파일 자동 정화(`--clean`), 미등록 파일 감사, 시크릿/이메일 유출 스캔 및 10지점 버전 삼중 동기화 검증 체계를 구축할 것.
 
 ---
 
@@ -308,7 +308,7 @@ IpName/
 ## ✅ 4. 최종 무결성 검증 체크리스트
 
 1. [ ] `npm run build` 및 `npm run lint` (`tsc --noEmit`) 에러 0건 확인.
-2. [ ] `node scripts\github\verify-core-files.cjs --clean` 실행 시 52개 필수 파일·보안 스캔·10지점 버전 정합성 100% 정상 통과.
+2. [ ] `node scripts\github\verify-core-files.cjs --clean` 실행 시 53개 필수 파일·보안 스캔·10지점 버전 정합성 100% 정상 통과.
 3. [ ] `git-push.bat` 및 `scripts/git-push.bat`이 `.gitignore`에 의해 Git 추적에서 제외되어 있는지 확인 (`git check-ignore -v git-push.bat`).
 4. [ ] `package.json`, `tauri.conf.json`, `Cargo.toml`, `ipname_core.c`, `PATCH_NOTES.md` 버전 삼중 동기화 완료.
 5. [ ] GitHub Actions 워크플로가 Node.js 24 규격(`actions/checkout@v5`, `setup-node@v5`, `action-gh-release@v3`)으로 설정되어 있는지 확인.

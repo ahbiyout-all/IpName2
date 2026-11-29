@@ -6,9 +6,9 @@
  * Layer-2 ARP IP conflict detection, TCP port probing, and subnet calculations.
  * 
  * Project: AhBiYout IpName2
- * Author: AhBiYout (GitHub: https://github.com/AhBiYout-all)
+ * Author: AhBiYout (GitHub: https://github.com/ahbiyout-all/IpName2)
  * Official Blog: https://ahbiyoutvibe.blogspot.com/
- * Affiliation: https://cisnet.co.kr
+ * Affiliation: https://www.cisnet.co.kr
  * License: MIT License
  * ============================================================================
  */
@@ -36,7 +36,7 @@
   #include <unistd.h>
 #endif
 
-#define IPNAME_VERSION "1.14.0"
+#define IPNAME_VERSION "1.15.0"
 
 /* Helper: case-insensitive substring search */
 static int str_contains_ci(const char* haystack, const char* needle) {

@@ -157,9 +157,9 @@ jobs:
             - **포터블 압축 패키지 (`IpName2_v${{ steps.extract_version.outputs.version }}_Portable.zip`)**: `IpName2.exe`, `ipname_core.dll`, `IpName2.ico`, `LICENSE` 포함 무설치 압축 패키지
             
             ---
-            * **개발자**: AhBiYout (ahbiyout-all)
+            * **개발자 / 저작권**: AhBiYout (https://github.com/ahbiyout-all/IpName2)
             * **공식 블로그**: https://ahbiyoutvibe.blogspot.com/
-            * **소속**: (주)청운정보시스템 ( https://cisnet.co.kr )
+            * **소속**: (주)청운정보시스템 ( https://www.cisnet.co.kr )
           draft: false
           prerelease: false
           files: |

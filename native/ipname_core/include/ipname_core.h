@@ -3,9 +3,9 @@
  * IpNameCore Native Dynamic Link Library (ipname_core.dll)
  * 
  * Project: AhBiYout IpName2
- * Author: AhBiYout (GitHub: https://github.com/AhBiYout-all)
+ * Author: AhBiYout (GitHub: https://github.com/ahbiyout-all/IpName2)
  * Official Blog: https://ahbiyoutvibe.blogspot.com/
- * Affiliation: https://cisnet.co.kr
+ * Affiliation: https://www.cisnet.co.kr
  * License: MIT License
  * ============================================================================
  * 

@@ -2,6 +2,39 @@
 
 본 문서는 **AhBiYout IpName2**의 버전별 업데이트 및 버그 수정 내역을 기록합니다.
 
+## [v1.15.0] - 2026-11-28
+
+### 1. Windows '네트워크 연결(ncpa.cpl)' 원클릭 열기 버튼 및 네이티브 실행 커맨드 탑재 (`App.tsx`, `src-tauri/src/lib.rs`, `translations.ts`)
+* **'네트워크 연결 열기' 빠른 도구 버튼 추가 (`App.tsx`)**:
+  - 하단 빠른 도구 영역을 `[CMD 열기]`, `[네트워크 연결 열기]`, `[주 DNS Ping 테스트]` 3열 균등 그리드(`grid-cols-3 gap-2`)로 확장하여 어댑터 상태와 관계없이 언제든 Windows 네트워크 연결 창을 원클릭으로 열 수 있습니다.
+* **무깜빡임 Windows 네이티브 런처 (`open_network_connections` in `src-tauri/src/lib.rs`)**:
+  - `control.exe ncpa.cpl` (`CREATE_NO_WINDOW`) 직접 스폰 및 `rundll32.exe shell32.dll,Control_RunDLL ncpa.cpl` / `cmd /c start "" ncpa.cpl` 다중 폴백을 통해 콘솔 창 깜빡임 없이 Windows 네트워크 연결 제어판을 즉시 실행합니다.
+  - 한국어(`네트워크 연결 열기`), 영어(`Network Connections`), 일본어(`ネットワーク接続`), 중국어(`打开网络连接`) 4개 국어 UI·툴팁·토스트 알림을 완벽 지원합니다.
+* **버전 삼중 동기화 (`v1.15.0`)**: 10지점 버전 락스텝, 다국어 README 및 기술 문서를 `v1.15.0` 기준으로 동기화했습니다.
+
+---
+
+## [v1.14.2] - 2026-11-28
+
+### 1. 공식 GitHub 저장소 경로(`https://github.com/ahbiyout-all/IpName2`) 일괄 교정 (`Footer.tsx`, `useGitHubUpdate.ts`, `setup.iss`, `Cargo.toml`, `AGENTS.md`, 문서 전체)
+* **GitHub 저장소 URL 통일 (`https://github.com/ahbiyout-all/IpName2`)**:
+  - `Footer.tsx`(하단 푸터, 정보 모달 GitHub 바로가기 및 `IpNameCore Native DLL` 라이선스 항목), `src/hooks/useGitHubUpdate.ts`(`GITHUB_OWNER = 'ahbiyout-all'`), `installer/setup.iss`(`MyAppURL`), `src-tauri/Cargo.toml`, `.github/workflows/release.yml`, `AGENTS.md` 및 `docs/` 전체 기술 문서의 공식 GitHub 저장소 링크를 `https://github.com/ahbiyout-all/IpName2`로 일괄 교정했습니다.
+* **버전 삼중 동기화 (`v1.14.2`)**: 10지점 버전 락스텝, 다국어 README 및 기술 문서를 `v1.14.2` 기준으로 동기화했습니다.
+
+---
+
+## [v1.14.1] - 2026-11-28
+
+### 1. 제작자·저작권 및 공식 채널(`www.cisnet.co.kr`, GitHub) 정보 일괄 정비 (`Footer.tsx`, `setup.iss`, `release.yml`, 문서 전체)
+* **공식 채널 및 저작권 표기 동기화**:
+  - **개발자 / 저작권**: `AhBiYout` (`© 2026 AhBiYout`) — `Footer.tsx` 프로그램 정보 모달 메타데이터 그리드에 저작권 항목을 명시하고 라이선스·패키지·문서 전반을 통일했습니다.
+  - **GitHub 저장소 공식 안내 경로 정리**: `Footer.tsx`, `installer/setup.iss` (`MyAppURL` vs `MyAppReleasesURL` 분리로 릴리스 링크 무결성 보존), `docs/LICENSE_NOTICE.md`, `AGENTS.md`, `docs/README.md` 등의 대표 GitHub 채널 링크를 `https://github.com/AhBiYout-all`로 일원화했습니다(자동 업데이터 API 및 릴리스 다운로드 경로는 정상 동작 유지).
+  - **공식 구글 블로그**: `https://ahbiyoutvibe.blogspot.com/` 일관성 검증 완료.
+  - **소속 및 웹사이트 정규화**: `Footer.tsx`, `native/ipname_core`, `.github/workflows/release.yml`, 다국어 README 4종 및 기술 문서 전체의 소속 링크를 `https://www.cisnet.co.kr`로 갱신하고 소속회사 표기 `(주)청운정보시스템 ( cisnet.co.kr )`와 동기화했습니다.
+* **버전 삼중 동기화 (`v1.14.1`)**: 10지점 버전 락스텝, 다국어 README 및 `docs/` 전체 기술 문서를 `v1.14.1` 기준으로 동기화했습니다.
+
+---
+
 ## [v1.14.0] - 2026-11-28
 
 ### 1. 자동 업데이트 인식 시 셀프 교체 및 자동 재실행 모듈 구축 (`src-tauri/src/updater.rs`, `useGitHubUpdate.ts`, `UpdateModal.tsx`)

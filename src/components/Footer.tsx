@@ -18,7 +18,7 @@ export const Footer: React.FC<FooterProps> = ({ onCheckUpdate }) => {
     { name: 'Vite', version: 'v6.2.0', license: 'MIT', copyright: 'Copyright (c) 2019-present, Yuxi (Evan) You and Vite contributors.', url: 'https://vite.dev' },
     { name: 'Tauri', version: 'v2.11.1', license: 'MIT / Apache-2.0', copyright: 'Copyright (c) 2017-present, Tauri Apps Contributors.', url: 'https://tauri.app' },
     { name: 'Tailwind CSS', version: 'v4.1.14', license: 'MIT', copyright: 'Copyright (c) Tailwind Labs, Inc.', url: 'https://tailwindcss.com' },
-    { name: 'IpNameCore Native DLL', version: `v${CURRENT_VERSION} (ipname_core.dll)`, license: 'MIT', copyright: 'Copyright (c) 2026 AhBiYout (Pure Creative Native Engine)', url: 'https://github.com/AhBiYout-all/IpName2' },
+    { name: 'IpNameCore Native DLL', version: `v${CURRENT_VERSION} (ipname_core.dll)`, license: 'MIT', copyright: 'Copyright (c) 2026 AhBiYout (Pure Creative Native Engine)', url: 'https://github.com/ahbiyout-all/IpName2' },
     { name: 'Lucide React', version: 'v0.546.0', license: 'ISC', copyright: 'Copyright (c) 2020, Lucide Contributors', url: 'https://lucide.dev' },
     { name: 'Motion', version: 'v12.23.24', license: 'MIT', copyright: 'Copyright (c) 2018 Framer B.V.', url: 'https://motion.dev' },
     { name: 'Jimp', version: 'v0.22.10', license: 'MIT', copyright: 'Copyright (c) 2018 Oliver Moran', url: 'https://github.com/jimp-dev/jimp' },
@@ -44,11 +44,11 @@ export const Footer: React.FC<FooterProps> = ({ onCheckUpdate }) => {
             <User size={11} className="text-primary/70" />
             <span className="font-semibold">AhBiYout</span>
           </div>
-          <div className="flex items-center gap-1" title="GitHub: https://github.com/AhBiYout-all/IpName2">
+          <div className="flex items-center gap-1" title="GitHub: https://github.com/ahbiyout-all/IpName2">
             <Github size={11} className="text-primary/70" />
             <ExternalLink 
-              href="https://github.com/AhBiYout-all/IpName2" 
-              title="GitHub: https://github.com/AhBiYout-all/IpName2"
+              href="https://github.com/ahbiyout-all/IpName2" 
+              title="GitHub: https://github.com/ahbiyout-all/IpName2"
               className="hover:text-primary transition-colors font-medium text-foreground/70"
             >
               GitHub
@@ -64,11 +64,11 @@ export const Footer: React.FC<FooterProps> = ({ onCheckUpdate }) => {
               ahbiyoutvibe.blogspot.com
             </ExternalLink>
           </div>
-          <div className="flex items-center gap-1" title={`${t('affiliation')}: (주)청운정보시스템 ( https://cisnet.co.kr )`}>
+          <div className="flex items-center gap-1" title={`${t('affiliation')}: (주)청운정보시스템 ( https://www.cisnet.co.kr )`}>
             <Building size={11} className="text-primary/70 shrink-0" />
             <ExternalLink 
-              href="https://cisnet.co.kr" 
-              title={`${t('affiliation')}: (주)청운정보시스템 ( https://cisnet.co.kr )`}
+              href="https://www.cisnet.co.kr" 
+              title={`${t('affiliation')}: (주)청운정보시스템 ( https://www.cisnet.co.kr )`}
               className="hover:text-primary transition-colors font-medium text-foreground/70 whitespace-nowrap"
             >
               (주)청운정보시스템 ( cisnet.co.kr )
@@ -141,17 +141,21 @@ export const Footer: React.FC<FooterProps> = ({ onCheckUpdate }) => {
                   <span>{t('author')}: <strong className="text-foreground font-medium">AhBiYout</strong></span>
                 </div>
                 <div className="flex items-center gap-1.5 text-muted-foreground">
+                  <ShieldCheck size={12} className="text-primary/70 shrink-0" />
+                  <span>{t('copyright')}: <strong className="text-foreground font-medium">© 2026 AhBiYout</strong></span>
+                </div>
+                <div className="flex items-center gap-1.5 text-muted-foreground col-span-2">
                   <Github size={12} className="text-primary/70 shrink-0" />
                   <span>GitHub: </span>
                   <ExternalLink
-                    href="https://github.com/AhBiYout-all/IpName2"
+                    href="https://github.com/ahbiyout-all/IpName2"
                     className="text-primary hover:underline font-medium flex items-center gap-0.5 truncate"
                   >
-                    github.com/AhBiYout-all/IpName2
+                    github.com/ahbiyout-all/IpName2
                     <ExternalLinkIcon size={9} className="shrink-0" />
                   </ExternalLink>
                 </div>
-                <div className="flex items-center gap-1.5 text-muted-foreground">
+                <div className="flex items-center gap-1.5 text-muted-foreground col-span-2">
                   <Globe size={12} className="text-primary/70 shrink-0" />
                   <span>{t('blog')}: </span>
                   <ExternalLink
@@ -166,7 +170,7 @@ export const Footer: React.FC<FooterProps> = ({ onCheckUpdate }) => {
                   <Building size={12} className="text-primary/70 shrink-0" />
                   <span>{t('affiliation')}: </span>
                   <ExternalLink
-                    href="https://cisnet.co.kr"
+                    href="https://www.cisnet.co.kr"
                     className="text-primary hover:underline font-medium flex items-center gap-0.5"
                   >
                     (주)청운정보시스템 ( cisnet.co.kr )

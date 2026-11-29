@@ -152,12 +152,39 @@ async fn distinguish_adapter(name: String, desc: String, mac: String, if_type: u
     Ok(windows_native::distinguish_adapter_native(&name, &desc, &mac, if_type, tunnel_type))
 }
 
+#[tauri::command]
+async fn open_network_connections() -> Result<(), String> {
+    #[cfg(windows)]
+    {
+        let primary = Command::new("control.exe")
+            .arg("ncpa.cpl")
+            .creation_flags(CREATE_NO_WINDOW)
+            .spawn();
+        if primary.is_ok() {
+            return Ok(());
+        }
+
+        Command::new("rundll32.exe")
+            .args(["shell32.dll,Control_RunDLL", "ncpa.cpl"])
+            .creation_flags(CREATE_NO_WINDOW)
+            .spawn()
+            .map(|_| ())
+            .map_err(|e| format!("Failed to open Network Connections (ncpa.cpl): {}", e))
+    }
+
+    #[cfg(not(windows))]
+    {
+        Err("Network Connections (ncpa.cpl) is only supported on Windows.".to_string())
+    }
+}
+
 pub fn run() {
   tauri::Builder::default()
     .plugin(tauri_plugin_shell::init())
     .plugin(tauri_plugin_process::init())
     .invoke_handler(tauri::generate_handler![
         execute_powershell,
+        open_network_connections,
         get_system_info,
         get_adapters,
         ping_ipv4,

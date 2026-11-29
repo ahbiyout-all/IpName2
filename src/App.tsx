@@ -1,5 +1,5 @@
 import React, { useState, useEffect, useMemo, useRef, lazy, Suspense, ErrorInfo, ReactNode } from 'react';
-import { Network, Wifi, ShieldAlert, Terminal, Activity, Layers, Zap, RefreshCw } from 'lucide-react';
+import { Network, Wifi, ShieldAlert, Terminal, Activity, Layers, Zap, RefreshCw, SlidersHorizontal } from 'lucide-react';
 import { useSystemConfig, isVirtualAdapter, isGhostOrInvalidAdapter } from './hooks/useSystemConfig';
 import { Header } from './components/Header';
 import { SystemSection } from './components/SystemSection';
@@ -200,6 +200,27 @@ const AppContent: React.FC = () => {
       }
     } else {
       console.log("Mock CMD open");
+    }
+  };
+
+  const handleOpenNetworkConnections = async () => {
+    if (isTauriEnv()) {
+      try {
+        const { invoke } = await import('@tauri-apps/api/core');
+        await invoke('open_network_connections');
+        showToast(t('openNetworkConnectionsToast'), 'success');
+      } catch (e) {
+        console.error("Failed to open Network Connections:", e);
+        try {
+          const { Command } = await import('@tauri-apps/plugin-shell');
+          await Command.create('cmd', ['/c', 'start', '', 'ncpa.cpl']).execute();
+          showToast(t('openNetworkConnectionsToast'), 'success');
+        } catch {
+          showToast(t('openNetworkConnectionsError'), 'error');
+        }
+      }
+    } else {
+      showToast(t('openNetworkConnectionsMockToast'), 'info');
     }
   };
 
@@ -467,43 +488,50 @@ const AppContent: React.FC = () => {
         </section>
 
         {validAdapters.length > 0 && (
-          <>
-            <QuickDnsSettings 
-              selectedAdapterId={selectedAdapter?.id || ''} 
-              disabled={!selectedAdapter || !selectedAdapter.isEnabled || isSaving}
-              onApply={applyDns} 
-            />
-            
-            <div className="grid grid-cols-2 gap-2">
-              <button 
-                type="button"
-                onClick={handleOpenCmd}
-                className="card p-3 flex items-center justify-center gap-2 hover:bg-[var(--card-hover)] transition-colors border border-[var(--border)]"
-              >
-                <Terminal size={16} className="text-primary" />
-                <span className="text-xs font-bold">{t('openCmd')}</span>
-              </button>
-              <button 
-                type="button"
-                onClick={handlePingDns}
-                disabled={!selectedAdapter?.primaryDns || isPinging}
-                className="card p-3 flex items-center justify-center gap-1.5 hover:bg-[var(--card-hover)] transition-colors border border-[var(--border)] disabled:opacity-50 disabled:cursor-not-allowed select-none"
-                title={!selectedAdapter?.primaryDns ? t('noPrimaryDns') : t('pingToolTip')}
-              >
-                {isPinging ? (
-                  <Activity size={15} className="text-primary animate-spin" />
-                ) : pingStatusText ? (
-                  <Zap size={15} className="text-amber-500 animate-pulse" />
-                ) : (
-                  <Activity size={15} className="text-primary" />
-                )}
-                <span className="text-xs font-bold truncate">
-                  {pingStatusText ? `Ping: ${pingStatusText}` : t('pingPrimaryDns')}
-                </span>
-              </button>
-            </div>
-          </>
+          <QuickDnsSettings 
+            selectedAdapterId={selectedAdapter?.id || ''} 
+            disabled={!selectedAdapter || !selectedAdapter.isEnabled || isSaving}
+            onApply={applyDns} 
+          />
         )}
+
+        <div className="grid grid-cols-3 gap-2">
+          <button 
+            type="button"
+            onClick={handleOpenCmd}
+            className="card p-3 flex items-center justify-center gap-1.5 hover:bg-[var(--card-hover)] transition-colors border border-[var(--border)] cursor-pointer active:scale-[0.98] whitespace-nowrap"
+          >
+            <Terminal size={15} className="text-primary shrink-0" />
+            <span className="text-xs font-bold truncate">{t('openCmd')}</span>
+          </button>
+          <button 
+            type="button"
+            onClick={handleOpenNetworkConnections}
+            className="card p-3 flex items-center justify-center gap-1.5 hover:bg-[var(--card-hover)] transition-colors border border-[var(--border)] cursor-pointer active:scale-[0.98] whitespace-nowrap"
+            title={t('openNetworkConnectionsTooltip')}
+          >
+            <SlidersHorizontal size={15} className="text-primary shrink-0" />
+            <span className="text-xs font-bold truncate">{t('openNetworkConnections')}</span>
+          </button>
+          <button 
+            type="button"
+            onClick={handlePingDns}
+            disabled={!selectedAdapter?.primaryDns || isPinging}
+            className="card p-3 flex items-center justify-center gap-1.5 hover:bg-[var(--card-hover)] transition-colors border border-[var(--border)] disabled:opacity-50 disabled:cursor-not-allowed cursor-pointer active:scale-[0.98] select-none whitespace-nowrap"
+            title={!selectedAdapter?.primaryDns ? t('noPrimaryDns') : t('pingToolTip')}
+          >
+            {isPinging ? (
+              <Activity size={15} className="text-primary animate-spin shrink-0" />
+            ) : pingStatusText ? (
+              <Zap size={15} className="text-amber-500 animate-pulse shrink-0" />
+            ) : (
+              <Activity size={15} className="text-primary shrink-0" />
+            )}
+            <span className="text-xs font-bold truncate">
+              {pingStatusText ? `Ping: ${pingStatusText}` : t('pingPrimaryDns')}
+            </span>
+          </button>
+        </div>
       </main>
 
       <Toast show={toast.show} message={toast.message} type={toast.type} />

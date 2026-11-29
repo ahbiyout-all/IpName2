@@ -36,6 +36,7 @@
   - **C99 C-ABI 네이티브 DLL 통합 및 IEEE 하이퍼바이저 OUI 기반 물리/가상 100% 구분 엔진** (v1.12.0)
   - **SWR 시작 캐시·병렬 Win32 선표시·지연 PowerShell 보강·Tokio `spawn_blocking` 및 적응형 폴링 고속화** (v1.13.0)
   - **GitHub Releases 자동 감지·무인 바이너리 셀프 교체 및 자동 재실행 업데이터 모듈(`updater.rs`) 탑재** (v1.14.0)
+  - **Windows '네트워크 연결(ncpa.cpl)' 원클릭 열기 버튼 및 무깜빡임 네이티브 실행 커맨드(`open_network_connections`) 탑재** (v1.15.0)
 
 ### 1.3. PATCH (수정 버전 승급: `1.X.Y`)
 * **승급 기준**: 하위 호환성을 유지하는 **버그 수정, 성능 최적화, UI/UX 미세 조정 및 단순 설정 변경**이 발생했을 때 승급합니다.
@@ -65,6 +66,8 @@
   - Inno Setup Windows 프로그램 추가/제거(Apps & Features) 정식 등록(`Uninstallable`/`CreateUninstallRegKey`/`VersionInfo*`), 기존 설치 레지스트리 `{{` 탐지 버그 교정(`MyAppGuid`) 및 6단계 설치 순서 보강 (v1.13.13)
   - Inno Setup 기존 설치 감지 시 덮어쓰기 프롬프트 없이 자동 삭제 진행(`InitializeSetup`) 및 `DisableDirPage`/`DisableReadyPage` 직결 6단계 설치 흐름 확정 (`라이선스 선언 ➔ 설치 ➔ 바탕화면 바로가기 체크 ➔ 앱 실행`) (v1.13.14)
   - 8차 자아성찰 및 심층 감사(Tailwind v4 `@custom-variant dark`·애니메이션 복구, `Modal`/`UpdateModal` 접근성·`isChecking`, 4개 국어 Ping/ARP 진단·로캘 타임스탬프 현지화, 보조 IP 안정 행 키, `toggleAdapterEnabled` 롤백·편집 보존, Win32/C99 `vSwitch`/Wi-Fi/`GetLastError` 및 Inno Setup 다국어 정합성 보강) (v1.13.15)
+  - 제작자·저작권(`AhBiYout`), GitHub 채널(`https://github.com/AhBiYout-all`), 공식 구글 블로그(`https://ahbiyoutvibe.blogspot.com/`) 및 소속 웹사이트(`https://www.cisnet.co.kr` / `(주)청운정보시스템 ( cisnet.co.kr )`) 일괄 정비 및 `Footer.tsx` 저작권 표시 추가 (v1.14.1)
+  - 공식 GitHub 저장소 경로를 `https://github.com/ahbiyout-all/IpName2`로 전수 통일 및 `GITHUB_OWNER`·인스톨러·문서 동기화 (v1.14.2)
   - 배치 스크립트 특수문자(`&`) 구문 오류 방지 및 CMD 중첩 괄호 파싱 결함 해결
 
 ---

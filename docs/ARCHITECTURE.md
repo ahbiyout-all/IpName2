@@ -1,6 +1,6 @@
 # IpName2 시스템 아키텍처 (System Architecture)
 
-본 문서는 **AhBiYout IpName2 v1.14.0**의 프론트엔드, 데스크톱 런타임(Tauri v2), Win32 Native C++ 계층, 순수 창작 DLL(`ipname_core.dll`), 셀프 교체·자동 재실행 업데이터(`updater.rs`), Inno Setup 인스톨러, 포터블 배포 파이프라인, GitHub Releases 실시간 업데이트 및 핵심 파일 관리 파이프라인의 전체 소프트웨어 구조를 기술합니다.
+본 문서는 **AhBiYout IpName2 v1.15.0**의 프론트엔드, 데스크톱 런타임(Tauri v2), Win32 Native C++ 계층, 순수 창작 DLL(`ipname_core.dll`), 셀프 교체·자동 재실행 업데이터(`updater.rs`), Inno Setup 인스톨러, 포터블 배포 파이프라인, GitHub Releases 실시간 업데이트 및 핵심 파일 관리 파이프라인의 전체 소프트웨어 구조를 기술합니다.
 
 ---
 
@@ -68,7 +68,7 @@ IpName2는 **초경량 무설치(Portable)** 실행과 **초고속 오프라인 
 * `src/hooks/useSystemConfig.ts`: 통합 시스템 상태 머신 (어댑터 목록, IP/DNS, 컴퓨터 이름, 저장/토글 핸들러, IPv4 Primary 강제 정렬, 선택 언어 기반 PowerShell 명령별 동적 주석 생성).
 
 ### 2.2. 백엔드 및 Native 계층 (`/src-tauri`)
-* `src-tauri/src/lib.rs`: Tauri IPC 커맨드 라우팅 (`get_system_info`, `get_adapters`, `ping_ipv4`, `calculate_subnet`, `check_ip_conflict`, `check_tcp_port`, `classify_ip`, `updater::*`).
+* `src-tauri/src/lib.rs`: Tauri IPC 커맨드 라우팅 (`open_network_connections`, `get_system_info`, `get_adapters`, `ping_ipv4`, `calculate_subnet`, `check_ip_conflict`, `check_tcp_port`, `classify_ip`, `updater::*`).
 * `src-tauri/src/updater.rs`: **셀프 교체 및 자동 재실행 업데이터 엔진**. 실행 형태(`installed` vs `portable-bundle` vs `portable-single` vs `dev`) 자동 판별, GitHub HTTPS 호스트 화이트리스트 검증, 실시간 진행률 스트리밍(`self-update-progress`), `MZ`/`PK` 바이너리 서명 검증, 안전 백업(`.ipname_bak`) 및 분리형 PowerShell 헬퍼(`apply_update.ps1`)를 통한 무중단 셀프 교체·자동 재실행 수행.
 * `src-tauri/src/windows_native.rs`: Windows Win32 API FFI 바인딩. `GetAdaptersAddresses`를 호출하여 어댑터 상태, IP, MAC, 활성화 여부를 마이크로초 단위로 쿼리 (`#[allow(non_snake_case)]` 적용으로 0 Warnings 달성).
 * `src-tauri/tauri.conf.json`: 창 크기(650x920, 최소 650x760), 단일 인스턴스 락, NSIS 타깃 번들 설정.
@@ -124,7 +124,7 @@ IpName2는 **초경량 무설치(Portable)** 실행과 **초고속 오프라인 
                                      ▼                                                           ▼
                            [remoteVer > currentVer]                                    [최신 버전 유지 중]
                         UpdateModal 팝업 + 5초 자동 카운트다운                             최신 상태 안내 배너
-                        - 버전 차이(v1.14.0 vs vX.Y.Z)
+                        - 버전 차이(v1.15.0 vs vX.Y.Z)
                         - get_update_environment (설치형/포터블 번들/포터블 단품)
                         - perform_self_update ──► 스트리밍 다운로드 + MZ/PK 검증
                         - apply_update.ps1 ──► 앱 종료(exit 0) ➔ 셀프 교체 ➔ 자동 재실행

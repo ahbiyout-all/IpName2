@@ -4,8 +4,8 @@ import { useLanguage } from '../contexts/LanguageContext';
 import { isTauriEnv } from '../lib/powershell';
 import type { InstallEnvironmentInfo, SelfUpdateStage, UpdateProgressEvent } from '../types';
 
-export const CURRENT_VERSION = '1.14.0';
-export const GITHUB_OWNER = 'AhBiYout-all';
+export const CURRENT_VERSION = '1.15.0';
+export const GITHUB_OWNER = 'ahbiyout-all';
 export const GITHUB_REPO = 'IpName2';
 export const GITHUB_REPO_URL = `https://github.com/${GITHUB_OWNER}/${GITHUB_REPO}`;
 

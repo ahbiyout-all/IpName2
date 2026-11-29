@@ -1,16 +1,16 @@
 # IpName2 개발 명세서 (Development Specifications)
 
-본 문서는 **IpName2 v1.14.0**의 설계 구조, 기술 스택, 빌드 파이프라인, 순수 창작 DLL, 실시간 업데이트 및 GitHub 패키징 자동화를 기록한 개발 지침서입니다. AI 및 개발자가 본 프로젝트를 유지보수하거나 확장할 때 참고할 수 있도록 상세히 기술되었습니다.
+본 문서는 **IpName2 v1.15.0**의 설계 구조, 기술 스택, 빌드 파이프라인, 순수 창작 DLL, 실시간 업데이트 및 GitHub 패키징 자동화를 기록한 개발 지침서입니다. AI 및 개발자가 본 프로젝트를 유지보수하거나 확장할 때 참고할 수 있도록 상세히 기술되었습니다.
 
 ---
 
 ## 1. 프로젝트 개요
-- **프로젝트명**: AhBiYout IpName2 v1.14.0
-- **버전**: v1.14.0 (v1.14-STABLE)
-- **개발자**: AhBiYout (GitHub: [https://github.com/AhBiYout-all](https://github.com/AhBiYout-all))
-- **공식 저장소**: [https://github.com/AhBiYout-all/IpName2](https://github.com/AhBiYout-all/IpName2)
+- **프로젝트명**: AhBiYout IpName2 v1.15.0
+- **버전**: v1.15.0 (v1.15-STABLE)
+- **개발자 / 저작권**: AhBiYout
+- **GitHub 저장소**: [https://github.com/ahbiyout-all/IpName2](https://github.com/ahbiyout-all/IpName2)
 - **공식 구글 블로그**: [https://ahbiyoutvibe.blogspot.com/](https://ahbiyoutvibe.blogspot.com/)
-- **소속**: [(주)청운정보시스템 ( cisnet.co.kr )](https://cisnet.co.kr)
+- **소속**: [(주)청운정보시스템 ( cisnet.co.kr )](https://www.cisnet.co.kr)
 - **데스크톱 기본 창 크기**: 가로(Width) 650px x 세로(Height) 920px (최소 650x760, 하단 푸터까지 단일 화면 일괄 표시 최적화)
 - **기본 통신 포트**: 3030 (Vite 개발 서버 및 Tauri 연동 표준 포트)
 - **목적**: Windows 환경에서 컴퓨터 이름 및 네트워크 어댑터 설정을 직관적으로 관리하고, 오프라인에서도 단독 실행 가능한 고성능 포터블 데스크톱 애플리케이션 제공.
@@ -104,6 +104,7 @@
 ### 4.5. 시스템 명령어 실행 (Windows Native)
 - **Win32 Native API 직접 통합**: `iphlpapi.dll` 및 `kernel32.dll`을 직접 호출하여 메모리와 레지스터 수준에서 즉시 정보를 수집합니다.
 - **관리자 권한 UAC 승급**: Windows 환경에서 설정 적용 시 PowerShell의 `Start-Process -Verb RunAs`를 사용하여 동적으로 UAC 창을 띄워 안전하게 변경 권한을 획득합니다.
+- **빠른 시스템 도구 실행 (`CMD` & `네트워크 연결`)**: 하단 3열 빠른 도구 바에서 CMD 실행 및 `open_network_connections` (`control.exe ncpa.cpl` + `rundll32.exe` 폴백) 네이티브 커맨드를 통해 Windows 네트워크 연결 제어판을 즉시 실행합니다.
 
 ### 4.6. UI/UX 디자인 및 창 규격 (Window Sizing)
 - **단일 화면 전체 표시 창 규격**: 윈도우 데스크톱 창 기본 크기를 가로 650px x 세로 920px(최소 650x760)로 확장하여 어댑터 목록, IP 입력폼, 서브넷 마스크 프리셋, DNS 원클릭 설정, 빠른 진단 도구와 최하단 푸터까지 스크롤 없이 한눈에 들어오도록 최적화.
@@ -128,7 +129,7 @@
 ### 4.8. GitHub Releases 기반 실시간 자동 업데이트·셀프 교체 및 자동 재실행 Engine (`updater.rs`, `useGitHubUpdate.ts`, `UpdateModal.tsx`)
 - **실시간 비동기 감지 & 5초 자동 업데이트 카운트다운**:
   - 앱 구동 유휴 시점(`requestIdleCallback` / 약 2.2초 후) 및 푸터의 [업데이트 확인] 버튼 클릭 시 GitHub REST API(`repos/ahbiyout-all/IpName2/releases/latest`)를 쿼리하여 최신 배포본 버전을 확인.
-  - Semantic Versioning 비교(`isNewerVersion`)로 현재 버전(`v1.14.0`)보다 상위 릴리스가 감지되면 `UpdateModal.tsx`가 열리며, **자동 셀프 업데이트 및 재실행(`autoSelfUpdate`)**이 활성화된 Tauri 프로덕션 환경에서는 5초 자동 카운트다운(일시정지·즉시 실행·취소 가능) 후 업데이트 파이프라인에 자동 진입합니다. (재시작 루프 방지를 위한 10분 동일 버전 재트리거 억제 가드 내장)
+  - Semantic Versioning 비교(`isNewerVersion`)로 현재 버전(`v1.15.0`)보다 상위 릴리스가 감지되면 `UpdateModal.tsx`가 열리며, **자동 셀프 업데이트 및 재실행(`autoSelfUpdate`)**이 활성화된 Tauri 프로덕션 환경에서는 5초 자동 카운트다운(일시정지·즉시 실행·취소 가능) 후 업데이트 파이프라인에 자동 진입합니다. (재시작 루프 방지를 위한 10분 동일 버전 재트리거 억제 가드 내장)
 - **실행 환경 자동 판별 & 안전한 스테이징 다운로드 (`src-tauri/src/updater.rs`)**:
   - `get_update_environment`: `unins000.exe` 또는 Inno Setup 레지스트리 키를 조회해 `installed`(설치형), `portable-bundle`(`ipname_core.dll` 동반 ZIP), `portable-single`(단일 `.exe`), `dev`(개발 빌드) 환경을 자동 식별.
   - `perform_self_update`: HTTPS 및 GitHub 공식 릴리스 CDN 화이트리스트 URL만 허용하며, 숨김 PowerShell `.NET HttpClient` 스트리밍 다운로드를 통해 `self-update-progress` 진행률(MB/%) 이벤트를 실시간 송신합니다. (`cancel_self_update` 원자 플래그 중단 지원)
@@ -141,7 +142,7 @@
   1. **실행 중 앱 강제 종료**: `InitializeSetup()`, `InitializeUninstall()` 및 `CurStepChanged(ssInstall)`에서 `taskkill.exe /F /T`로 실행 중인 `IpName2.exe`/`ipname2.exe`를 즉시 종료해 파일 잠금 충돌 차단.
   2. **기존 설치 감지 시 자동 삭제 진행**: `InitializeSetup()` 내 `#define MyAppGuid` 기반 64/32비트 레지스트리 정밀 조회 후 기존 설치가 감지되면 별도 확인 프롬프트 없이 `/VERYSILENT /NORESTART /SUPPRESSMSGBOXES`로 깨끗하게 자동 삭제 후 진행.
   3. **라이선스 선언**: `DisableWelcomePage=yes`, `DisableProgramGroupPage=yes`, `DisableDirPage=yes`, `DisableReadyPage=yes` 설정과 `LicenseFile=..\LICENSE`로 MIT 라이선스 동의 화면(`wpLicense`) 표시 직후 곧바로 설치 진행.
-  4. **설치 및 프로그램 추가/제거·방화벽 등록**: Unpacked Multi-File 개별 설치(`IpName2.exe`, `ipname_core.dll`, 아이콘, `LICENSE`), `Uninstallable=yes` / `CreateUninstallRegKey=yes` / `VersionInfo*` 기반 Windows **프로그램 추가/제거** 정식 등록 및 Windows 방화벽 인바운드/아웃바운드 규칙(`IpName2`, `IpName2 v1.14.0`) 자동 등록.
+  4. **설치 및 프로그램 추가/제거·방화벽 등록**: Unpacked Multi-File 개별 설치(`IpName2.exe`, `ipname_core.dll`, 아이콘, `LICENSE`), `Uninstallable=yes` / `CreateUninstallRegKey=yes` / `VersionInfo*` 기반 Windows **프로그램 추가/제거** 정식 등록 및 Windows 방화벽 인바운드/아웃바운드 규칙(`IpName2`, `IpName2 v1.15.0`) 자동 등록.
   5. **바탕화면 바로가기 체크 & 6. 앱 실행**: 완료 페이지(`wpFinished`)에 기본 체크된 `[바탕화면 바로가기 만들기]`(`IpName2.lnk`) 체크박스와 `[IpName2 실행]`(`shellexec` UAC 지원) 체크박스를 순서대로 배치.
 - **무인 자동 설치 (Silent Install)**: `/SILENT`, `/VERYSILENT`, `/SUPPRESSMSGBOXES`, `/NORESTART` 옵션 완전 대응.
 
@@ -161,7 +162,7 @@
 ### 5.2. 자동 빌드 스크립트 (`build.bat` / `build.ps1`)
 - 사용자에게 통신용 포트 번호(기본값: 3030) 입력 요청.
 - 종속성 검증, 아이콘 자동 보정(`fix-icon.cjs`), 프론트엔드 빌드, 순수 창작 DLL 컴파일(`native/ipname_core/build.bat`), Tauri 본체 컴파일 진행.
-- `bin/postbuild-rename.cjs`: 빌드 완료 후 실행파일을 `IpName2_v1.14.0.exe`로 자동 명명하고 결과물 폴더(`src-tauri\target\release`)를 탐색기로 자동 오픈.
+- `bin/postbuild-rename.cjs`: 빌드 완료 후 실행파일을 `IpName2_v1.15.0.exe`로 자동 명명하고 결과물 폴더(`src-tauri\target\release`)를 탐색기로 자동 오픈.
 
 ### 5.3. GitHub 핵심 빌드 파일 전용 관리 파이프라인 (`scripts/github/`)
 GitHub 저장소에 소스 코드를 동기화할 때, 빌드에 필요한 핵심 파일만 안전하게 선별하여 관리하는 전용 시스템입니다:
@@ -173,7 +174,7 @@ GitHub 저장소에 소스 코드를 동기화할 때, 빌드에 필요한 핵�
 - **로컬 실행 전용 격리 및 원격 제외**: `git-push.bat` 및 `scripts/git-push.bat`은 로컬 개발자의 푸시 편의를 위한 유틸리티로, `.gitignore`, `.gitkeep-ignore`, `core-manifest.json` 내 `excludedFiles`에 공식 등록되어 GitHub 원격 저장소에는 푸시되지 않도록 철저히 격리됩니다.
 - **다단 동적 버전 자동 추출**: `package.json` ➔ PowerShell ➔ `docs/PATCH_NOTES.md` 최상단 헤더 정규식 파싱.
 - **사전 무결성 검증 (STEP 3)**: 스테이징 직전 `node scripts\github\verify-core-files.cjs --clean`을 자동 호출하여 불필요한 파일이 Git에 포함되는 사고를 원천 차단.
-- **원클릭 자동화**: 추출된 버전(`v1.14.0`)으로 커밋 생성, Git 릴리스 태그 생성, 원격 저장소(`main` 브랜치 및 `--tags`) 푸시 완결.
+- **원클릭 자동화**: 추출된 버전(`v1.15.0`)으로 커밋 생성, Git 릴리스 태그 생성, 원격 저장소(`main` 브랜치 및 `--tags`) 푸시 완결.
 
 ### 5.5. GitHub Actions 릴리스 배포 워크플로 (`.github/workflows/release.yml`)
 - **Node.js 24 런타임 전면 마이그레이션**: GitHub Actions 러너의 Node 20 EOL 정책에 따라 `actions/checkout@v5`, `actions/setup-node@v5`(`cache: 'npm'`), `softprops/action-gh-release@v3`로 전면 승급하고 `FORCE_JAVASCRIPT_ACTIONS_TO_NODE24: true`를 선언하여 런타임 경고 완전 해소.

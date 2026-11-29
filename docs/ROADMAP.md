@@ -354,3 +354,35 @@ This document tracks high-priority features, reliability fixes, and architecture
   3. Trigger a 5-second grace countdown upon recognizing an update when auto self-update is enabled, lock modal close during critical replacement (`preventClose`), prevent restart loops (`ipname_last_self_updated_*`), and translate all UI/progress states across `ko`/`en`/`ja`/`zh`.
   4. Register `src-tauri/src/updater.rs` in `core-manifest.json` (53 essential files) and synchronize version `1.14.0` across all 10 lockstep targets, multilingual READMEs, and documentation.
 - **Validation**: Triple Lockstep version `1.14.0` synchronized across all 10 targets; 6-stage `verify-core-files.cjs` (53 core files), Vite production build, and TypeScript lint verified.
+
+#### [ROADMAP-033] Official Channel, Copyright, GitHub URL & Affiliation (`www.cisnet.co.kr`) Parity (v1.14.1)
+- **Priority**: P2
+- **Status**: VERIFIED
+- **Target Files**: `src/components/Footer.tsx`, `installer/setup.iss`, `.github/workflows/release.yml`, `native/ipname_core/{src/ipname_core.c,include/ipname_core.h}`, `AGENTS.md`, `docs/*`, `README*.md`
+- **Description**: Standardize all creator, copyright (`AhBiYout`), GitHub channel (`https://github.com/AhBiYout-all`), Google Blog (`https://ahbiyoutvibe.blogspot.com/`), and affiliation (`(주)청운정보시스템 ( cisnet.co.kr )` -> `https://www.cisnet.co.kr`) references across the desktop UI, About modal, installer metadata, C99 headers, release notes, and documentation while keeping release download/update URLs functional.
+- **Acceptance Criteria**:
+  1. Display `저작권: © 2026 AhBiYout` in the About modal grid and point footer/About GitHub channel links to `https://github.com/AhBiYout-all` and affiliation links to `https://www.cisnet.co.kr`.
+  2. Separate `MyAppURL` (`https://github.com/AhBiYout-all`) and `MyAppReleasesURL` (`https://github.com/AhBiYout-all/IpName2/releases`) in `installer/setup.iss` so `AppUpdatesURL` remains valid.
+  3. Synchronize Triple Lockstep version `1.14.1` across all 10 targets, multilingual READMEs, and documentation.
+- **Validation**: Triple Lockstep version `1.14.1` synchronized across all 10 targets; 6-stage `verify-core-files.cjs` (53 core files), Vite production build, and TypeScript lint verified.
+
+#### [ROADMAP-034] Official GitHub Repository URL Parity (`https://github.com/ahbiyout-all/IpName2`) (v1.14.2)
+- **Priority**: P2
+- **Status**: VERIFIED
+- **Target Files**: `src/components/Footer.tsx`, `src/hooks/useGitHubUpdate.ts`, `installer/setup.iss`, `src-tauri/Cargo.toml`, `.github/workflows/release.yml`, `AGENTS.md`, `docs/*`, `README*.md`
+- **Description**: Standardize the official GitHub repository URL to `https://github.com/ahbiyout-all/IpName2` across the desktop footer/About modal, updater `GITHUB_OWNER`, Inno Setup `MyAppURL`, Rust package metadata, CI release body, and documentation.
+- **Acceptance Criteria**:
+  1. Point all repository links in `Footer.tsx`, `useGitHubUpdate.ts`, `installer/setup.iss`, `Cargo.toml`, `AGENTS.md`, `release.yml`, and docs to `https://github.com/ahbiyout-all/IpName2`.
+  2. Synchronize Triple Lockstep version `1.14.2` across all 10 targets, multilingual READMEs, and documentation.
+- **Validation**: Triple Lockstep version `1.14.2` synchronized across all 10 targets; 6-stage `verify-core-files.cjs` (53 core files), Vite production build, and TypeScript lint verified.
+
+#### [ROADMAP-035] One-Click Windows 'Network Connections' (`ncpa.cpl`) Launcher Button (v1.15.0)
+- **Priority**: P2
+- **Status**: VERIFIED
+- **Target Files**: `src-tauri/src/lib.rs`, `src/App.tsx`, `src/i18n/translations.ts`, `docs/*`, `README*.md`
+- **Description**: Add a dedicated `'네트워크 연결 열기'` quick-tool button alongside `CMD 열기` and `주 DNS Ping 테스트` backed by a flicker-free native Rust command (`open_network_connections` spawning `control.exe ncpa.cpl` with `rundll32.exe` and `cmd /c start` fallbacks) and 4-language UI/tooltip/toast localization.
+- **Acceptance Criteria**:
+  1. Register `open_network_connections` Tauri command in `src-tauri/src/lib.rs` with `CREATE_NO_WINDOW`.
+  2. Render a 3-column quick-tools bar (`CMD 열기`, `네트워크 연결 열기`, `주 DNS Ping 테스트`) in `src/App.tsx` with toast feedback in both Tauri desktop and Web preview modes.
+  3. Synchronize Triple Lockstep version `1.15.0` across all 10 targets, multilingual READMEs, and documentation.
+- **Validation**: Triple Lockstep version `1.15.0` synchronized across all 10 targets; 6-stage `verify-core-files.cjs` (53 core files), Vite production build, and TypeScript lint verified.

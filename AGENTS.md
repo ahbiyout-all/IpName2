@@ -36,6 +36,7 @@
 - **기본 데스크톱 창 크기**: 가로(Width) 650px x 세로(Height) 920px (하단 푸터 일괄 표시 규격, 최소 650x760)
 - **기본 통신 및 개발 포트**: 3030 (`vite.config.ts`, `tauri.conf.json`, `build.bat`, `build.ps1` 통일)
 - **공식 블로그 주소**: `https://ahbiyoutvibe.blogspot.com/`
-- **공식 웹사이트**: `https://cisnet.co.kr`
-- **제작자 표기**: AhBiYout (GitHub: `https://github.com/AhBiYout-all`)
-- **공식 GitHub 저장소**: `https://github.com/AhBiYout-all/IpName2`
+- **공식 웹사이트**: `https://www.cisnet.co.kr`
+- **소속회사**: `(주)청운정보시스템 ( cisnet.co.kr )`
+- **제작자 / 저작권 표기**: AhBiYout (`https://github.com/ahbiyout-all/IpName2`)
+- **공식 GitHub 저장소**: `https://github.com/ahbiyout-all/IpName2`

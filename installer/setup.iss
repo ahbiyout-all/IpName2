@@ -12,9 +12,9 @@
 ; ======================================================================
 
 #define MyAppName "IpName2"
-#define MyAppVersion "1.14.0"
+#define MyAppVersion "1.15.0"
 #define MyAppPublisher "AhBiYout"
-#define MyAppURL "https://github.com/AhBiYout-all/IpName2"
+#define MyAppURL "https://github.com/ahbiyout-all/IpName2"
 #define MyAppBlogURL "https://ahbiyoutvibe.blogspot.com/"
 #define MyAppExeName "IpName2.exe"
 #define MyAppGuid "{42CD47A3-E248-4866-B615-90BC4296A253}"

@@ -621,7 +621,13 @@ export const AdapterItem = memo(({ adapter, isSaving, onUpdate, onSave, onReques
         </div>
       )}
 
-      <div className={`grid grid-cols-3 gap-2 transition-all duration-300 ${adapter.isDhcp || !adapter.isEnabled ? 'opacity-40 grayscale pointer-events-none' : 'opacity-100'}`}>
+      <div className={`grid grid-cols-3 gap-2 transition-all duration-300 ${
+        !adapter.isEnabled && !adapter.isDhcp
+          ? 'opacity-75 pointer-events-none'
+          : adapter.isDhcp || !adapter.isEnabled
+          ? 'opacity-40 grayscale pointer-events-none'
+          : 'opacity-100'
+      }`}>
         <div>
           <div className="flex items-center justify-between mb-0.5">
             <label className="text-[9px] font-bold text-text-muted uppercase block">{t('ipAddress')} ({t('primaryIp')})</label>
@@ -733,8 +739,8 @@ export const AdapterItem = memo(({ adapter, isSaving, onUpdate, onSave, onReques
       </div>
 
       {/* Secondary / Multiple IP Addresses Section */}
-      {!adapter.isDhcp && adapter.isEnabled && (
-        <div className="mt-2.5 pt-2 border-t border-[var(--border)]">
+      {!adapter.isDhcp && (adapter.isEnabled || (adapter.additionalIps && adapter.additionalIps.length > 0)) && (
+        <div className={`mt-2.5 pt-2 border-t border-[var(--border)] ${!adapter.isEnabled ? 'opacity-75 pointer-events-none' : ''}`}>
           <div className="flex items-center justify-between mb-1.5">
             <div className="flex items-center gap-1.5">
               <span className="text-[10px] font-bold text-foreground flex items-center gap-1">
@@ -747,16 +753,18 @@ export const AdapterItem = memo(({ adapter, isSaving, onUpdate, onSave, onReques
                 </span>
               )}
             </div>
-            <button
-              type="button"
-              onClick={handleAddSecondaryIp}
-              disabled={isSaving}
-              className="inline-flex items-center gap-1 px-2 py-0.5 text-[9px] font-bold rounded-md bg-primary/10 hover:bg-primary/20 text-primary border border-primary/30 transition-all cursor-pointer active:scale-95 disabled:opacity-40 disabled:cursor-not-allowed"
-              title={t('addSecondaryIpTooltip')}
-            >
-              <Plus size={10} />
-              <span>{t('addSecondaryIp')}</span>
-            </button>
+            {adapter.isEnabled && (
+              <button
+                type="button"
+                onClick={handleAddSecondaryIp}
+                disabled={isSaving}
+                className="inline-flex items-center gap-1 px-2 py-0.5 text-[9px] font-bold rounded-md bg-primary/10 hover:bg-primary/20 text-primary border border-primary/30 transition-all cursor-pointer active:scale-95 disabled:opacity-40 disabled:cursor-not-allowed"
+                title={t('addSecondaryIpTooltip')}
+              >
+                <Plus size={10} />
+                <span>{t('addSecondaryIp')}</span>
+              </button>
+            )}
           </div>
 
           {adapter.additionalIps && adapter.additionalIps.length > 0 && (
@@ -777,44 +785,46 @@ export const AdapterItem = memo(({ adapter, isSaving, onUpdate, onSave, onReques
                         </span>
                       </div>
 
-                      <div className="flex items-center gap-1 shrink-0">
-                        {/* Conflict check button for secondary IP */}
-                        <button
-                          type="button"
-                          onClick={() => handleCheckSecondaryConflict(idx, rowKey, sec.ipAddress)}
-                          disabled={!sec.ipAddress || secConflict?.checking || isSaving}
-                          className={`inline-flex items-center gap-1 text-[8px] font-semibold px-1 py-0.5 rounded transition-all cursor-pointer ${
-                            secDisplay?.isConflict 
-                              ? 'bg-red-500/10 text-red-500 border border-red-500/30'
-                              : secDisplay && !secDisplay.isConflict
-                              ? 'bg-emerald-500/10 text-emerald-600 dark:text-emerald-400 border border-emerald-500/30'
-                              : 'text-text-muted hover:text-primary hover:bg-primary/5 border border-transparent'
-                          } disabled:opacity-40 disabled:cursor-not-allowed`}
-                          title={t('arpTooltipSecondary')}
-                        >
-                          {secConflict?.checking ? (
-                            <RefreshCw size={8} className="animate-spin text-amber-500" />
-                          ) : secDisplay?.isConflict ? (
-                            <AlertTriangle size={8} className="text-red-500" />
-                          ) : secDisplay && !secDisplay.isConflict ? (
-                            <CheckCircle2 size={8} className="text-emerald-500" />
-                          ) : (
-                            <ShieldCheck size={8} />
-                          )}
-                          <span>{secConflict?.checking ? t('checkingConflict') : t('checkIpConflict')}</span>
-                        </button>
+                      {adapter.isEnabled && (
+                        <div className="flex items-center gap-1 shrink-0">
+                          {/* Conflict check button for secondary IP */}
+                          <button
+                            type="button"
+                            onClick={() => handleCheckSecondaryConflict(idx, rowKey, sec.ipAddress)}
+                            disabled={!sec.ipAddress || secConflict?.checking || isSaving}
+                            className={`inline-flex items-center gap-1 text-[8px] font-semibold px-1 py-0.5 rounded transition-all cursor-pointer ${
+                              secDisplay?.isConflict 
+                                ? 'bg-red-500/10 text-red-500 border border-red-500/30'
+                                : secDisplay && !secDisplay.isConflict
+                                ? 'bg-emerald-500/10 text-emerald-600 dark:text-emerald-400 border border-emerald-500/30'
+                                : 'text-text-muted hover:text-primary hover:bg-primary/5 border border-transparent'
+                            } disabled:opacity-40 disabled:cursor-not-allowed`}
+                            title={t('arpTooltipSecondary')}
+                          >
+                            {secConflict?.checking ? (
+                              <RefreshCw size={8} className="animate-spin text-amber-500" />
+                            ) : secDisplay?.isConflict ? (
+                              <AlertTriangle size={8} className="text-red-500" />
+                            ) : secDisplay && !secDisplay.isConflict ? (
+                              <CheckCircle2 size={8} className="text-emerald-500" />
+                            ) : (
+                              <ShieldCheck size={8} />
+                            )}
+                            <span>{secConflict?.checking ? t('checkingConflict') : t('checkIpConflict')}</span>
+                          </button>
 
-                        {/* Remove secondary IP button */}
-                        <button
-                          type="button"
-                          onClick={() => handleRemoveSecondaryIp(idx, rowKey)}
-                          disabled={isSaving}
-                          className="p-1 text-red-500 hover:text-red-600 hover:bg-red-50 dark:hover:bg-red-950/40 rounded transition-all cursor-pointer active:scale-95 disabled:opacity-40 disabled:cursor-not-allowed"
-                          title={t('removeSecondaryIp')}
-                        >
-                          <Trash2 size={11} />
-                        </button>
-                      </div>
+                          {/* Remove secondary IP button */}
+                          <button
+                            type="button"
+                            onClick={() => handleRemoveSecondaryIp(idx, rowKey)}
+                            disabled={isSaving}
+                            className="p-1 text-red-500 hover:text-red-600 hover:bg-red-50 dark:hover:bg-red-950/40 rounded transition-all cursor-pointer active:scale-95 disabled:opacity-40 disabled:cursor-not-allowed"
+                            title={t('removeSecondaryIp')}
+                          >
+                            <Trash2 size={11} />
+                          </button>
+                        </div>
+                      )}
                     </div>
 
                     <div className="grid grid-cols-2 gap-2">
@@ -824,7 +834,7 @@ export const AdapterItem = memo(({ adapter, isSaving, onUpdate, onSave, onReques
                           type="text"
                           value={sec.ipAddress}
                           onChange={(e) => handleUpdateSecondaryIp(idx, rowKey, 'ipAddress', e.target.value)}
-                          disabled={isSaving}
+                          disabled={isSaving || !adapter.isEnabled}
                           placeholder="192.168.2.100"
                           className={`input-field font-mono py-1 px-2 text-[10px] w-full ${
                             secDisplay?.isConflict ? 'border-red-500 bg-red-500/5' : ''
@@ -837,7 +847,7 @@ export const AdapterItem = memo(({ adapter, isSaving, onUpdate, onSave, onReques
                         <SubnetMaskSelector
                           value={sec.subnetMask}
                           onChange={(val) => handleUpdateSecondaryIp(idx, rowKey, 'subnetMask', val)}
-                          disabled={isSaving}
+                          disabled={isSaving || !adapter.isEnabled}
                           placeholder="255.255.255.0"
                         />
                       </div>

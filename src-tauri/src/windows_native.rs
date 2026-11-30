@@ -100,33 +100,22 @@ fn contains_token_or_prefix(haystack_lower: &str, token: &str) -> bool {
 }
 
 #[cfg(windows)]
-unsafe fn read_registry_string(hkey: windows_sys::Win32::System::Registry::HKEY, subkey: &str, value_name: &str) -> Option<String> {
+unsafe fn read_open_key_string(hkey: windows_sys::Win32::System::Registry::HKEY, value_name: &str) -> Option<String> {
     use windows_sys::Win32::System::Registry::*;
     use std::os::windows::ffi::OsStrExt;
-    
-    let subkey_w: Vec<u16> = std::ffi::OsStr::new(subkey).encode_wide().chain(std::iter::once(0)).collect();
+
     let value_w: Vec<u16> = std::ffi::OsStr::new(value_name).encode_wide().chain(std::iter::once(0)).collect();
-    
-    let mut hsub_key: HKEY = 0;
-    if RegOpenKeyExW(hkey, subkey_w.as_ptr(), 0, KEY_READ, &mut hsub_key) != 0 {
-        return None;
-    }
-    
     let mut val_type: u32 = 0;
     let mut len: u32 = 0;
-    if RegQueryValueExW(hsub_key, value_w.as_ptr(), std::ptr::null_mut(), &mut val_type, std::ptr::null_mut(), &mut len) != 0 {
-        RegCloseKey(hsub_key);
+    if RegQueryValueExW(hkey, value_w.as_ptr(), std::ptr::null_mut(), &mut val_type, std::ptr::null_mut(), &mut len) != 0 || len == 0 {
         return None;
     }
-    
+
     let mut buffer = vec![0u8; len as usize];
-    if RegQueryValueExW(hsub_key, value_w.as_ptr(), std::ptr::null_mut(), &mut val_type, buffer.as_mut_ptr(), &mut len) != 0 {
-        RegCloseKey(hsub_key);
+    if RegQueryValueExW(hkey, value_w.as_ptr(), std::ptr::null_mut(), &mut val_type, buffer.as_mut_ptr(), &mut len) != 0 {
         return None;
     }
-    
-    RegCloseKey(hsub_key);
-    
+
     if val_type == REG_SZ || val_type == REG_EXPAND_SZ {
         let byte_len = (len as usize).min(buffer.len());
         let u16_vec: Vec<u16> = buffer[..byte_len]
@@ -141,6 +130,63 @@ unsafe fn read_registry_string(hkey: windows_sys::Win32::System::Registry::HKEY,
     } else {
         None
     }
+}
+
+#[cfg(windows)]
+unsafe fn read_open_key_dword(hkey: windows_sys::Win32::System::Registry::HKEY, value_name: &str) -> Option<u32> {
+    use windows_sys::Win32::System::Registry::*;
+    use std::os::windows::ffi::OsStrExt;
+
+    let value_w: Vec<u16> = std::ffi::OsStr::new(value_name).encode_wide().chain(std::iter::once(0)).collect();
+    let mut val_type: u32 = 0;
+    let mut data: u32 = 0;
+    let mut len: u32 = std::mem::size_of::<u32>() as u32;
+    if RegQueryValueExW(
+        hkey,
+        value_w.as_ptr(),
+        std::ptr::null_mut(),
+        &mut val_type,
+        &mut data as *mut u32 as *mut u8,
+        &mut len,
+    ) == 0 && val_type == REG_DWORD
+    {
+        Some(data)
+    } else {
+        None
+    }
+}
+
+#[cfg(windows)]
+unsafe fn read_registry_string(hkey: windows_sys::Win32::System::Registry::HKEY, subkey: &str, value_name: &str) -> Option<String> {
+    use windows_sys::Win32::System::Registry::*;
+    use std::os::windows::ffi::OsStrExt;
+    
+    let subkey_w: Vec<u16> = std::ffi::OsStr::new(subkey).encode_wide().chain(std::iter::once(0)).collect();
+    
+    let mut hsub_key: HKEY = 0;
+    if RegOpenKeyExW(hkey, subkey_w.as_ptr(), 0, KEY_READ, &mut hsub_key) != 0 {
+        return None;
+    }
+    
+    let res = read_open_key_string(hsub_key, value_name);
+    RegCloseKey(hsub_key);
+    res
+}
+
+#[cfg(windows)]
+unsafe fn read_registry_dword(hkey: windows_sys::Win32::System::Registry::HKEY, subkey: &str, value_name: &str) -> Option<u32> {
+    use windows_sys::Win32::System::Registry::*;
+    use std::os::windows::ffi::OsStrExt;
+
+    let subkey_w: Vec<u16> = std::ffi::OsStr::new(subkey).encode_wide().chain(std::iter::once(0)).collect();
+    let mut hsub_key: HKEY = 0;
+    if RegOpenKeyExW(hkey, subkey_w.as_ptr(), 0, KEY_READ, &mut hsub_key) != 0 {
+        return None;
+    }
+
+    let res = read_open_key_dword(hsub_key, value_name);
+    RegCloseKey(hsub_key);
+    res
 }
 
 #[cfg(windows)]
@@ -321,6 +367,407 @@ pub fn get_system_info_native() -> Result<SystemInfo, String> {
 }
 
 #[cfg(windows)]
+mod win32_setupapi {
+    use windows_sys::core::GUID;
+    use windows_sys::Win32::Foundation::HANDLE;
+    use windows_sys::Win32::System::Registry::HKEY;
+
+    pub const DIGCF_PRESENT: u32 = 0x00000002;
+    pub const DICS_FLAG_GLOBAL: u32 = 0x00000001;
+    pub const DIREG_DRV: u32 = 0x00000002;
+    pub const DN_HAS_PROBLEM: u32 = 0x00000400;
+    pub const CM_PROB_DISABLED: u32 = 22;
+    pub const CR_SUCCESS: u32 = 0;
+    pub const INVALID_HANDLE_VALUE: HANDLE = -1isize as HANDLE;
+
+    pub const GUID_DEVCLASS_NET: GUID = GUID {
+        data1: 0x4d36e972,
+        data2: 0xe325,
+        data3: 0x11ce,
+        data4: [0xbf, 0xc1, 0x08, 0x00, 0x2b, 0xe1, 0x03, 0x18],
+    };
+
+    #[repr(C)]
+    #[allow(non_snake_case)]
+    pub struct SP_DEVINFO_DATA {
+        pub cbSize: u32,
+        pub ClassGuid: GUID,
+        pub DevInst: u32,
+        pub Reserved: usize,
+    }
+
+    #[link(name = "setupapi")]
+    extern "system" {
+        pub fn SetupDiGetClassDevsW(
+            ClassGuid: *const GUID,
+            Enumerator: *const u16,
+            hwndParent: HANDLE,
+            Flags: u32,
+        ) -> HANDLE;
+
+        pub fn SetupDiEnumDeviceInfo(
+            DeviceInfoSet: HANDLE,
+            MemberIndex: u32,
+            DeviceInfoData: *mut SP_DEVINFO_DATA,
+        ) -> i32;
+
+        pub fn SetupDiOpenDevRegKey(
+            DeviceInfoSet: HANDLE,
+            DeviceInfoData: *const SP_DEVINFO_DATA,
+            Scope: u32,
+            HwProfile: u32,
+            KeyType: u32,
+            samDesired: u32,
+        ) -> HKEY;
+
+        pub fn SetupDiDestroyDeviceInfoList(DeviceInfoSet: HANDLE) -> i32;
+    }
+
+    #[link(name = "cfgmgr32")]
+    extern "system" {
+        pub fn CM_Get_DevNode_Status(
+            pulStatus: *mut u32,
+            pulProblemNumber: *mut u32,
+            dnDevInst: u32,
+            ulFlags: u32,
+        ) -> u32;
+    }
+}
+
+#[cfg(windows)]
+fn is_filter_or_pseudo_signature(name_lower: &str, desc_lower: &str) -> bool {
+    name_lower.contains("loopback")
+        || desc_lower.contains("loopback")
+        || name_lower.contains("-wfp")
+        || name_lower.contains("-npc")
+        || name_lower.contains("-qos")
+        || name_lower.contains("-virt")
+        || name_lower.contains("커널 디")
+        || name_lower.contains("kernel debug")
+        || desc_lower.contains("lightweight filter")
+        || desc_lower.contains("native mac layer")
+        || desc_lower.contains("packet scheduler")
+        || desc_lower.contains("npcap")
+        || desc_lower.contains("winpcap")
+        || desc_lower.contains("kernel debug")
+        || desc_lower.contains("kdnic")
+        || desc_lower.contains("wan miniport")
+        || desc_lower.contains("teredo")
+        || desc_lower.contains("isatap")
+        || desc_lower.contains("6to4")
+        || desc_lower.contains("wi-fi direct")
+        || desc_lower.contains("wifi direct")
+        || desc_lower.contains("microsoft wi-fi direct")
+        || name_lower.contains("wi-fi direct")
+        || name_lower.contains("wifi direct")
+        || name_lower.starts_with("로컬 영역 연결*")
+        || name_lower.starts_with("local area connection*")
+        || name_lower.contains("bluetooth")
+        || desc_lower.contains("bluetooth")
+}
+
+#[cfg(windows)]
+fn is_virtual_signature(name_lower: &str, desc_lower: &str, mac_upper: &str, is_tunnel: bool) -> bool {
+    let is_hypervisor_mac = mac_upper.starts_with("00:15:5D")
+        || mac_upper.starts_with("00:05:69")
+        || mac_upper.starts_with("00:0C:29")
+        || mac_upper.starts_with("00:50:56")
+        || mac_upper.starts_with("08:00:27")
+        || mac_upper.starts_with("52:54:00")
+        || mac_upper.starts_with("00:16:3E")
+        || mac_upper.starts_with("00:1C:42");
+
+    is_tunnel
+        || is_hypervisor_mac
+        || name_lower.contains("가상")
+        || desc_lower.contains("가상")
+        || name_lower.contains("virtual")
+        || desc_lower.contains("virtual")
+        || name_lower.starts_with("vethernet")
+        || name_lower.starts_with("vswitch")
+        || desc_lower.starts_with("vswitch")
+        || name_lower.contains("hyper-v")
+        || desc_lower.contains("hyper-v")
+        || name_lower.contains("vmware")
+        || desc_lower.contains("vmware")
+        || name_lower.contains("vmnet")
+        || desc_lower.contains("vmnet")
+        || name_lower.contains("virtualbox")
+        || desc_lower.contains("virtualbox")
+        || name_lower.contains("vbox")
+        || desc_lower.contains("vbox")
+        || name_lower.contains("wsl")
+        || desc_lower.contains("wsl")
+        || contains_token_or_prefix(name_lower, "tap")
+        || contains_token_or_prefix(desc_lower, "tap")
+        || contains_token_or_prefix(name_lower, "tun")
+        || contains_token_or_prefix(desc_lower, "tun")
+        || name_lower.contains("tunnel")
+        || desc_lower.contains("tunnel")
+        || name_lower.contains("wintun")
+        || desc_lower.contains("wintun")
+        || name_lower.contains("tailscale")
+        || desc_lower.contains("tailscale")
+        || name_lower.contains("zerotier")
+        || desc_lower.contains("zerotier")
+        || name_lower.contains("openvpn")
+        || desc_lower.contains("openvpn")
+        || name_lower.contains("wireguard")
+        || desc_lower.contains("wireguard")
+        || name_lower.contains("hamachi")
+        || desc_lower.contains("hamachi")
+        || name_lower.contains("radmin")
+        || desc_lower.contains("radmin")
+        || name_lower.contains("anyconnect")
+        || desc_lower.contains("anyconnect")
+        || desc_lower.contains("cisco")
+        || name_lower.contains("fortinet")
+        || desc_lower.contains("fortinet")
+        || name_lower.contains("globalprotect")
+        || desc_lower.contains("globalprotect")
+        || name_lower.contains("vpn")
+        || desc_lower.contains("vpn")
+        || desc_lower.contains("virtio")
+        || desc_lower.contains("ndis virtual")
+}
+
+#[cfg(windows)]
+fn is_wifi_signature(name_lower: &str, desc_lower: &str, if_type: u32) -> bool {
+    if_type == 71
+        || name_lower.contains("wi-fi")
+        || desc_lower.contains("wi-fi")
+        || name_lower.contains("wifi")
+        || desc_lower.contains("wifi")
+        || name_lower.contains("wireless")
+        || desc_lower.contains("wireless")
+        || name_lower.contains("wlan")
+        || desc_lower.contains("wlan")
+        || desc_lower.contains("802.11")
+        || name_lower.contains("와이파이")
+        || desc_lower.contains("와이파이")
+        || name_lower.contains("무선")
+        || desc_lower.contains("무선")
+}
+
+#[cfg(windows)]
+struct SavedTcpipConfig {
+    is_dhcp: bool,
+    ip_address: String,
+    subnet_mask: String,
+    gateway: String,
+    primary_dns: String,
+    secondary_dns: String,
+    additional_ips: Vec<SecondaryIp>,
+}
+
+#[cfg(windows)]
+unsafe fn read_saved_tcpip_config(guid: &str) -> SavedTcpipConfig {
+    use windows_sys::Win32::System::Registry::HKEY_LOCAL_MACHINE;
+
+    let mut cfg = SavedTcpipConfig {
+        is_dhcp: true,
+        ip_address: String::new(),
+        subnet_mask: String::new(),
+        gateway: String::new(),
+        primary_dns: String::new(),
+        secondary_dns: String::new(),
+        additional_ips: Vec::new(),
+    };
+
+    if guid.trim().is_empty() {
+        return cfg;
+    }
+
+    let subkey = format!("SYSTEM\\CurrentControlSet\\Services\\Tcpip\\Parameters\\Interfaces\\{}", guid.trim());
+    let enable_dhcp = read_registry_dword(HKEY_LOCAL_MACHINE, &subkey, "EnableDHCP").unwrap_or(1);
+    cfg.is_dhcp = enable_dhcp != 0;
+
+    if let Some(ns_raw) = read_registry_string(HKEY_LOCAL_MACHINE, &subkey, "NameServer") {
+        let dns_tokens: Vec<String> = ns_raw
+            .split(|c: char| c == ',' || c.is_whitespace())
+            .map(|s| s.trim().to_string())
+            .filter(|s| !s.is_empty() && s != "0.0.0.0")
+            .collect();
+        if let Some(d1) = dns_tokens.first() {
+            cfg.primary_dns = d1.clone();
+        }
+        if let Some(d2) = dns_tokens.get(1) {
+            if d2 != &cfg.primary_dns {
+                cfg.secondary_dns = d2.clone();
+            }
+        }
+    }
+
+    if !cfg.is_dhcp {
+        let ips = read_registry_strings(HKEY_LOCAL_MACHINE, &subkey, "IPAddress").unwrap_or_default();
+        let masks = read_registry_strings(HKEY_LOCAL_MACHINE, &subkey, "SubnetMask").unwrap_or_default();
+        let gws = read_registry_strings(HKEY_LOCAL_MACHINE, &subkey, "DefaultGateway").unwrap_or_default();
+
+        if let Some(first_ip) = ips.first() {
+            cfg.ip_address = first_ip.clone();
+            cfg.subnet_mask = masks.first().cloned().unwrap_or_else(|| "255.255.255.0".to_string());
+        }
+        if let Some(first_gw) = gws.first() {
+            cfg.gateway = first_gw.clone();
+        }
+        if ips.len() > 1 {
+            for (idx, sec_ip) in ips.iter().enumerate().skip(1) {
+                if sec_ip != &cfg.ip_address && !cfg.additional_ips.iter().any(|s| &s.ipAddress == sec_ip) {
+                    let sec_mask = masks.get(idx).cloned().unwrap_or_else(|| {
+                        if cfg.subnet_mask.is_empty() {
+                            "255.255.255.0".to_string()
+                        } else {
+                            cfg.subnet_mask.clone()
+                        }
+                    });
+                    cfg.additional_ips.push(SecondaryIp {
+                        ipAddress: sec_ip.clone(),
+                        subnetMask: sec_mask,
+                    });
+                }
+            }
+        }
+    }
+
+    cfg
+}
+
+#[cfg(windows)]
+fn format_mac_hex(raw: &str) -> String {
+    let hex: String = raw.chars().filter(|c| c.is_ascii_hexdigit()).collect();
+    if hex.len() != 12 {
+        return String::new();
+    }
+    let upper = hex.to_uppercase();
+    (0..6)
+        .map(|i| upper[i * 2..i * 2 + 2].to_string())
+        .collect::<Vec<_>>()
+        .join(":")
+}
+
+#[cfg(windows)]
+unsafe fn discover_disabled_adapters_win32(
+    existing_guids: &std::collections::HashSet<String>,
+    existing_names: &std::collections::HashSet<String>,
+) -> Vec<NetworkAdapter> {
+    use win32_setupapi::*;
+    use windows_sys::Win32::System::Registry::{HKEY_LOCAL_MACHINE, KEY_READ, RegCloseKey};
+    use std::ptr;
+
+    let mut disabled = Vec::new();
+    let h_dev_info = SetupDiGetClassDevsW(&GUID_DEVCLASS_NET, ptr::null(), 0, DIGCF_PRESENT);
+    if h_dev_info == 0 || h_dev_info == INVALID_HANDLE_VALUE {
+        return disabled;
+    }
+
+    let mut seen_guids = existing_guids.clone();
+    let mut seen_names = existing_names.clone();
+
+    let mut idx: u32 = 0;
+    loop {
+        let mut dev_info: SP_DEVINFO_DATA = std::mem::zeroed();
+        dev_info.cbSize = std::mem::size_of::<SP_DEVINFO_DATA>() as u32;
+        if SetupDiEnumDeviceInfo(h_dev_info, idx, &mut dev_info) == 0 {
+            break;
+        }
+        idx += 1;
+
+        let mut status: u32 = 0;
+        let mut problem: u32 = 0;
+        if CM_Get_DevNode_Status(&mut status, &mut problem, dev_info.DevInst, 0) != CR_SUCCESS {
+            continue;
+        }
+        if (status & DN_HAS_PROBLEM) == 0 || problem != CM_PROB_DISABLED {
+            continue;
+        }
+
+        let hkey_drv = SetupDiOpenDevRegKey(h_dev_info, &dev_info, DICS_FLAG_GLOBAL, 0, DIREG_DRV, KEY_READ);
+        if hkey_drv == 0 || hkey_drv == -1 {
+            continue;
+        }
+
+        let net_cfg_id = read_open_key_string(hkey_drv, "NetCfgInstanceId").unwrap_or_default();
+        let driver_desc = read_open_key_string(hkey_drv, "DriverDesc").unwrap_or_default();
+        let component_id = read_open_key_string(hkey_drv, "ComponentId").unwrap_or_default().to_lowercase();
+        let if_type = read_open_key_dword(hkey_drv, "*IfType").unwrap_or(6);
+        let characteristics = read_open_key_dword(hkey_drv, "Characteristics").unwrap_or(0);
+        let reg_mac_raw = read_open_key_string(hkey_drv, "NetworkAddress").unwrap_or_default();
+        RegCloseKey(hkey_drv);
+
+        if net_cfg_id.is_empty() {
+            continue;
+        }
+
+        // Skip NCF_HIDDEN (0x08) internal/miniport wrappers
+        if (characteristics & 0x08) != 0 {
+            continue;
+        }
+
+        let conn_subkey = format!(
+            "SYSTEM\\CurrentControlSet\\Control\\Network\\{{4D36E972-E325-11CE-BFC1-08002BE10318}}\\{}\\Connection",
+            net_cfg_id
+        );
+        let friendly_name = match read_registry_string(HKEY_LOCAL_MACHINE, &conn_subkey, "Name") {
+            Some(n) if !n.trim().is_empty() => n.trim().to_string(),
+            _ => continue,
+        };
+
+        let guid_lower = net_cfg_id.to_lowercase();
+        let name_lower = friendly_name.to_lowercase();
+        let desc_lower = driver_desc.to_lowercase();
+
+        if is_filter_or_pseudo_signature(&name_lower, &desc_lower) {
+            continue;
+        }
+        if component_id.starts_with("ms_") && !is_virtual_signature(&name_lower, &desc_lower, "", false) {
+            continue;
+        }
+        if seen_guids.contains(&guid_lower) || seen_names.contains(&name_lower) {
+            continue;
+        }
+
+        let mac_address = format_mac_hex(&reg_mac_raw);
+        let mac_upper = mac_address.to_uppercase();
+
+        let ncf_virtual = (characteristics & 0x01) != 0 && (characteristics & 0x04) == 0;
+        let is_virtual = ncf_virtual || is_virtual_signature(&name_lower, &desc_lower, &mac_upper, false);
+        let adapter_type = if is_virtual {
+            "Virtual".to_string()
+        } else if is_wifi_signature(&name_lower, &desc_lower, if_type) {
+            "Wi-Fi".to_string()
+        } else {
+            "Ethernet".to_string()
+        };
+
+        let saved_cfg = read_saved_tcpip_config(&net_cfg_id);
+
+        seen_guids.insert(guid_lower);
+        seen_names.insert(name_lower);
+
+        disabled.push(NetworkAdapter {
+            id: net_cfg_id,
+            name: friendly_name,
+            r#type: adapter_type,
+            status: "Disabled".to_string(),
+            ipAddress: saved_cfg.ip_address,
+            subnetMask: saved_cfg.subnet_mask,
+            gateway: saved_cfg.gateway,
+            primaryDns: saved_cfg.primary_dns,
+            secondaryDns: saved_cfg.secondary_dns,
+            macAddress: mac_address,
+            isDhcp: saved_cfg.is_dhcp,
+            isEnabled: false,
+            isVirtual: is_virtual,
+            description: driver_desc,
+            additionalIps: saved_cfg.additional_ips,
+        });
+    }
+
+    SetupDiDestroyDeviceInfoList(h_dev_info);
+    disabled
+}
+
+#[cfg(windows)]
 pub fn get_adapters_native() -> Result<Vec<NetworkAdapter>, String> {
     use windows_sys::Win32::NetworkManagement::IpHelper::*;
     use windows_sys::Win32::Networking::WinSock::*;
@@ -407,34 +854,7 @@ pub fn get_adapters_native() -> Result<Vec<NetworkAdapter>, String> {
                 || addr.IfType == 23 // IF_TYPE_PPP
                 || addr.IfType == 28 // IF_TYPE_SLIP
                 || addr.IfType == 142 // IF_TYPE_IPHTTPS
-                || name_lower.contains("loopback")
-                || desc_lower.contains("loopback")
-                || name_lower.contains("-wfp")
-                || name_lower.contains("-npc")
-                || name_lower.contains("-qos")
-                || name_lower.contains("-virt")
-                || name_lower.contains("커널 디")
-                || name_lower.contains("kernel debug")
-                || desc_lower.contains("lightweight filter")
-                || desc_lower.contains("native mac layer")
-                || desc_lower.contains("packet scheduler")
-                || desc_lower.contains("npcap")
-                || desc_lower.contains("winpcap")
-                || desc_lower.contains("kernel debug")
-                || desc_lower.contains("kdnic")
-                || desc_lower.contains("wan miniport")
-                || desc_lower.contains("teredo")
-                || desc_lower.contains("isatap")
-                || desc_lower.contains("6to4")
-                || desc_lower.contains("wi-fi direct")
-                || desc_lower.contains("wifi direct")
-                || desc_lower.contains("microsoft wi-fi direct")
-                || name_lower.contains("wi-fi direct")
-                || name_lower.contains("wifi direct")
-                || name_lower.starts_with("로컬 영역 연결*")
-                || name_lower.starts_with("local area connection*")
-                || name_lower.contains("bluetooth")
-                || desc_lower.contains("bluetooth");
+                || is_filter_or_pseudo_signature(&name_lower, &desc_lower);
 
             if is_filter_or_pseudo {
                 curr = addr.Next;
@@ -455,89 +875,12 @@ pub fn get_adapters_native() -> Result<Vec<NetworkAdapter>, String> {
             let mac_upper = mac_address.to_uppercase();
 
             // 3. Interface type (Ethernet / Wi-Fi / Virtual)
-            // A. Hypervisor IEEE MAC OUI prefixes
-            let is_hypervisor_mac = mac_upper.starts_with("00:15:5D") // Microsoft Hyper-V
-                || mac_upper.starts_with("00:05:69") // VMware
-                || mac_upper.starts_with("00:0C:29") // VMware
-                || mac_upper.starts_with("00:50:56") // VMware
-                || mac_upper.starts_with("08:00:27") // Oracle VirtualBox
-                || mac_upper.starts_with("52:54:00") // QEMU / KVM
-                || mac_upper.starts_with("00:16:3E") // Xen
-                || mac_upper.starts_with("00:1C:42"); // Parallels
-
-            // B. NDIS Tunnel check
             let is_tunnel = addr.TunnelType != 0 || addr.IfType == 131 || addr.IfType == 142;
-
-            // C. Multi-language (Korean '가상' + English) heuristic signature check
-            let is_virtual = is_tunnel
-                || is_hypervisor_mac
-                || name_lower.contains("가상")
-                || desc_lower.contains("가상")
-                || name_lower.contains("virtual")
-                || desc_lower.contains("virtual")
-                || name_lower.starts_with("vethernet")
-                || name_lower.starts_with("vswitch")
-                || desc_lower.starts_with("vswitch")
-                || name_lower.contains("hyper-v")
-                || desc_lower.contains("hyper-v")
-                || name_lower.contains("vmware")
-                || desc_lower.contains("vmware")
-                || name_lower.contains("vmnet")
-                || desc_lower.contains("vmnet")
-                || name_lower.contains("virtualbox")
-                || desc_lower.contains("virtualbox")
-                || name_lower.contains("vbox")
-                || desc_lower.contains("vbox")
-                || name_lower.contains("wsl")
-                || desc_lower.contains("wsl")
-                || contains_token_or_prefix(&name_lower, "tap")
-                || contains_token_or_prefix(&desc_lower, "tap")
-                || contains_token_or_prefix(&name_lower, "tun")
-                || contains_token_or_prefix(&desc_lower, "tun")
-                || name_lower.contains("tunnel")
-                || desc_lower.contains("tunnel")
-                || name_lower.contains("wintun")
-                || desc_lower.contains("wintun")
-                || name_lower.contains("tailscale")
-                || desc_lower.contains("tailscale")
-                || name_lower.contains("zerotier")
-                || desc_lower.contains("zerotier")
-                || name_lower.contains("openvpn")
-                || desc_lower.contains("openvpn")
-                || name_lower.contains("wireguard")
-                || desc_lower.contains("wireguard")
-                || name_lower.contains("hamachi")
-                || desc_lower.contains("hamachi")
-                || name_lower.contains("radmin")
-                || desc_lower.contains("radmin")
-                || name_lower.contains("anyconnect")
-                || desc_lower.contains("anyconnect")
-                || desc_lower.contains("cisco")
-                || name_lower.contains("fortinet")
-                || desc_lower.contains("fortinet")
-                || name_lower.contains("globalprotect")
-                || desc_lower.contains("globalprotect")
-                || name_lower.contains("vpn")
-                || desc_lower.contains("vpn")
-                || desc_lower.contains("virtio")
-                || desc_lower.contains("ndis virtual");
+            let is_virtual = is_virtual_signature(&name_lower, &desc_lower, &mac_upper, is_tunnel);
 
             let r#type = if is_virtual {
                 "Virtual".to_string()
-            } else if addr.IfType == 71
-                || name_lower.contains("wi-fi")
-                || desc_lower.contains("wi-fi")
-                || name_lower.contains("wifi")
-                || desc_lower.contains("wifi")
-                || name_lower.contains("wireless")
-                || desc_lower.contains("wireless")
-                || name_lower.contains("wlan")
-                || desc_lower.contains("wlan")
-                || desc_lower.contains("802.11")
-                || name_lower.contains("와이파이")
-                || desc_lower.contains("와이파이")
-                || name_lower.contains("무선")
-                || desc_lower.contains("무선") {
+            } else if is_wifi_signature(&name_lower, &desc_lower, addr.IfType) {
                 "Wi-Fi".to_string()
             } else {
                 "Ethernet".to_string()
@@ -678,13 +1021,31 @@ pub fn get_adapters_native() -> Result<Vec<NetworkAdapter>, String> {
             // If an adapter is physical (!is_virtual) and has 0-length MAC, all-zero MAC (00:00:00:00:00:00), or empty MAC,
             // it is definitively an obsolete registry remnant (phantom NIC) whose hardware does not exist in the system.
             // CRITICAL: An active connected adapter (OperStatus == 1) or adapter with assigned IP is active hardware and must NEVER be excluded!
-            if !is_virtual && addr.OperStatus != 1 && ip_address.is_empty() && (addr.PhysicalAddressLength < 6 || is_all_zero_mac || mac_address == "00:00:00:00:00:00" || mac_address.is_empty()) {
+            if !is_virtual && is_enabled && addr.OperStatus != 1 && ip_address.is_empty() && (addr.PhysicalAddressLength < 6 || is_all_zero_mac || mac_address == "00:00:00:00:00:00" || mac_address.is_empty()) {
                 curr = addr.Next;
                 continue;
             }
 
             // 9. DHCP status (Dhcpv4Enabled is bit 2 of addr.Anonymous2.Flags)
-            let is_dhcp = (addr.Anonymous2.Flags & 0x04) != 0;
+            let mut is_dhcp = (addr.Anonymous2.Flags & 0x04) != 0;
+
+            // If disabled (or static with unbound IP while link is down), populate saved Tcpip registry settings
+            if !is_enabled && ip_address.is_empty() && !id.is_empty() {
+                let saved_cfg = read_saved_tcpip_config(&id);
+                is_dhcp = saved_cfg.is_dhcp;
+                if !saved_cfg.ip_address.is_empty() {
+                    ip_address = saved_cfg.ip_address;
+                    subnet_mask = saved_cfg.subnet_mask;
+                    gateway = saved_cfg.gateway;
+                    additional_ips = saved_cfg.additional_ips;
+                }
+                if primary_dns.is_empty() && !saved_cfg.primary_dns.is_empty() {
+                    primary_dns = saved_cfg.primary_dns;
+                }
+                if secondary_dns.is_empty() && !saved_cfg.secondary_dns.is_empty() && saved_cfg.secondary_dns != primary_dns {
+                    secondary_dns = saved_cfg.secondary_dns;
+                }
+            }
             
             // 10. Multi-IP Sequence Alignment: Ensure Main IP and Secondary IPs are in correct order
             let mut all_ips: Vec<(String, String)> = Vec::new();
@@ -788,6 +1149,20 @@ pub fn get_adapters_native() -> Result<Vec<NetworkAdapter>, String> {
             
             curr = addr.Next;
         }
+
+        // Merge any present disabled adapters (CM_PROB_DISABLED = 22) via SetupAPI/CfgMgr32 + Registry
+        let existing_guids: std::collections::HashSet<String> = adapters
+            .iter()
+            .filter(|a| !a.id.is_empty())
+            .map(|a| a.id.to_lowercase())
+            .collect();
+        let existing_names: std::collections::HashSet<String> = adapters
+            .iter()
+            .filter(|a| !a.name.is_empty())
+            .map(|a| a.name.to_lowercase())
+            .collect();
+        let mut disabled_adapters = discover_disabled_adapters_win32(&existing_guids, &existing_names);
+        adapters.append(&mut disabled_adapters);
         
         Ok(adapters)
     }

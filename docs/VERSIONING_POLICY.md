@@ -68,6 +68,7 @@
   - 8차 자아성찰 및 심층 감사(Tailwind v4 `@custom-variant dark`·애니메이션 복구, `Modal`/`UpdateModal` 접근성·`isChecking`, 4개 국어 Ping/ARP 진단·로캘 타임스탬프 현지화, 보조 IP 안정 행 키, `toggleAdapterEnabled` 롤백·편집 보존, Win32/C99 `vSwitch`/Wi-Fi/`GetLastError` 및 Inno Setup 다국어 정합성 보강) (v1.13.15)
   - 제작자·저작권(`AhBiYout`), GitHub 채널(`https://github.com/AhBiYout-all`), 공식 구글 블로그(`https://ahbiyoutvibe.blogspot.com/`) 및 소속 웹사이트(`https://www.cisnet.co.kr` / `(주)청운정보시스템 ( cisnet.co.kr )`) 일괄 정비 및 `Footer.tsx` 저작권 표시 추가 (v1.14.1)
   - 공식 GitHub 저장소 경로를 `https://github.com/ahbiyout-all/IpName2`로 전수 통일 및 `GITHUB_OWNER`·인스톨러·문서 동기화 (v1.14.2)
+  - 비활성화('사용 안 함') 상태 랜카드 Win32 SetupAPI/CfgMgr32 + WMI/PowerShell + Tcpip 레지스트리 이중 탐지, 유령 필터 예외 보호 및 저장 고정 IP·DNS 읽기 전용 미리보기 복구 (v1.15.1)
   - 배치 스크립트 특수문자(`&`) 구문 오류 방지 및 CMD 중첩 괄호 파싱 결함 해결
 
 ---

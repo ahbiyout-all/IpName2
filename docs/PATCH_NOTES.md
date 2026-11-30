@@ -2,6 +2,21 @@
 
 본 문서는 **AhBiYout IpName2**의 버전별 업데이트 및 버그 수정 내역을 기록합니다.
 
+## [v1.15.1] - 2026-11-30
+
+### 1. 비활성화('사용 안 함') 상태 랜카드 Win32/WMI 이중 탐지 및 저장 IP·DNS 미리보기 복구 (`windows_native.rs`, `useSystemConfig.ts`, `AdapterItem.tsx`)
+* **Win32 SetupAPI/CfgMgr32 + Tcpip 레지스트리 1차 네이티브 탐지 (`src-tauri/src/windows_native.rs`)**:
+  - Windows에서 랜카드가 '사용 안 함'(`CM_PROB_DISABLED = 22`) 상태일 때 `GetAdaptersAddresses` 목록에서 누락되던 문제를 해결하기 위해 `SetupDiGetClassDevsW(GUID_DEVCLASS_NET, DIGCF_PRESENT)` 및 `CM_Get_DevNode_Status`를 직접 조회하는 `discover_disabled_adapters_win32`를 구현했습니다.
+  - `HKLM\SYSTEM\CurrentControlSet\Services\Tcpip\Parameters\Interfaces\{GUID}`에서 저장된 `EnableDHCP`, `IPAddress`, `SubnetMask`, `DefaultGateway`, `NameServer` 및 다중 보조 IP(`additionalIps`)를 읽어 비활성화 상태에서도 기존 IP/DNS 구성을 즉시 복원합니다.
+* **WMI/PowerShell 2차 이중 조회 및 유령 필터 예외 보호 (`src/hooks/useSystemConfig.ts`)**:
+  - 2차 지연 조회가 `Get-NetAdapter` + `Win32_NetworkAdapter`(CIM/WMI `ConfigManagerErrorCode = 22`) + Tcpip 레지스트리를 동시 조회해 1차 Win32 결과와 GUID/이름/MAC 기준으로 중복 없이 교차 보강합니다.
+  - `isGhostOrInvalidAdapter`가 물리적 어댑터의 빈/0 MAC을 제거할 때 명시적으로 비활성화된 어댑터(`status === 'Disabled' || isEnabled === false`)를 제외 대상에서 보호하여 어댑터 목록/탭 누락을 방지했습니다.
+* **비활성화 카드 저장 고정 IP/DNS 읽기 전용 미리보기 (`src/components/AdapterItem.tsx`)**:
+  - 상단 빨간 비활성화 경고 배너와 `[랜카드 사용]` 버튼은 그대로 유지하면서, 저장된 고정 IP·서브넷·게이트웨이·DNS 및 보조 IP 목록을 명확한 가독성(`opacity-75 pointer-events-none`)의 읽기 전용 미리보기로 표시합니다.
+* **버전 삼중 동기화 (`v1.15.1`)**: 10지점 버전 락스텝, `ROADMAP-036`, 다국어 README 및 기술 문서를 `v1.15.1` 기준으로 동기화했습니다.
+
+---
+
 ## [v1.15.0] - 2026-11-28
 
 ### 1. Windows '네트워크 연결(ncpa.cpl)' 원클릭 열기 버튼 및 네이티브 실행 커맨드 탑재 (`App.tsx`, `src-tauri/src/lib.rs`, `translations.ts`)

@@ -386,3 +386,16 @@ This document tracks high-priority features, reliability fixes, and architecture
   2. Render a 3-column quick-tools bar (`CMD 열기`, `네트워크 연결 열기`, `주 DNS Ping 테스트`) in `src/App.tsx` with toast feedback in both Tauri desktop and Web preview modes.
   3. Synchronize Triple Lockstep version `1.15.0` across all 10 targets, multilingual READMEs, and documentation.
 - **Validation**: Triple Lockstep version `1.15.0` synchronized across all 10 targets; 6-stage `verify-core-files.cjs` (53 core files), Vite production build, and TypeScript lint verified.
+
+#### [ROADMAP-036] Disabled NIC Dual Discovery (Win32 SetupAPI/CfgMgr32 + WMI/PowerShell + Tcpip Registry) & Saved IP Preview (v1.15.1)
+- **Priority**: P1
+- **Status**: VERIFIED
+- **Target Files**: `src-tauri/src/windows_native.rs`, `src/hooks/useSystemConfig.ts`, `src/components/AdapterItem.tsx`, `docs/*`, `README*.md`
+- **Description**: Ensure network adapters disabled in Windows (`사용 안 함` / `CM_PROB_DISABLED`) still appear in IpName2's adapter tab bar and detail view at startup, while preserving and previewing their saved static IPv4/subnet/gateway/DNS and secondary IP settings from the Windows Tcpip registry.
+- **Acceptance Criteria**:
+  1. Add native Win32 SetupAPI/CfgMgr32 (`SetupDiGetClassDevsW`, `CM_Get_DevNode_Status`, `SetupDiOpenDevRegKey`) and Tcpip `Interfaces\{GUID}` registry parsing in `src-tauri/src/windows_native.rs` (`discover_disabled_adapters_win32`, `read_saved_tcpip_config`).
+  2. Preserve disabled physical adapters with empty/zero MACs in `isGhostOrInvalidAdapter`, and enrich/deduplicate Phase 1 adapters via Phase 2 dual PowerShell (`Get-NetAdapter` + `Win32_NetworkAdapter` `ConfigManagerErrorCode=22` + Tcpip registry) in `src/hooks/useSystemConfig.ts`.
+  3. Keep the disabled banner + `[랜카드 사용]` button in `src/components/AdapterItem.tsx` while rendering saved static IP/DNS and secondary IP values in legible read-only preview (`opacity-75 pointer-events-none`).
+  4. Synchronize Triple Lockstep version `1.15.1` across all 10 targets, multilingual READMEs, and documentation.
+- **Validation**: Triple Lockstep version `1.15.1` synchronized across all 10 targets; 6-stage `verify-core-files.cjs` (53 core files), `compile_applet`, and `lint_applet` verified.
+

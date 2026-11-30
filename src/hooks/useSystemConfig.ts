@@ -225,11 +225,12 @@ export function isGhostOrInvalidAdapter(adapter: {
   const clean = (adapter.macAddress || '').replace(/[:-]/g, '').toLowerCase().trim();
   const isZeroOrEmptyMac = !clean || clean === '000000000000' || /^0+$/.test(clean);
 
-  // For physical adapters (Ethernet / Wi-Fi), a valid non-zero 6-byte MAC address is strictly mandatory!
-  // Any physical Ethernet/Wi-Fi entry with no MAC or all-zero MAC (00:00:00:00:00:00) is an obsolete
-  // registry remnant (ghost NIC) whose hardware does not exist in the system.
-  // Even if its registry record is named "이더넷" or "Ethernet", it must be strictly excluded.
-  if (!isVirt && isZeroOrEmptyMac) {
+  const isExplicitlyDisabled = adapter.status === 'Disabled' || adapter.isEnabled === false;
+
+  // For active physical adapters (Ethernet / Wi-Fi), a valid non-zero 6-byte MAC address is strictly mandatory
+  // to exclude obsolete ghost NIC registry remnants. However, when a physical NIC is explicitly disabled in
+  // Windows, some drivers report an empty or all-zero MAC until re-enabled—so disabled NICs must be preserved.
+  if (!isVirt && !isExplicitlyDisabled && isZeroOrEmptyMac) {
     return true;
   }
 
@@ -553,7 +554,7 @@ export function useSystemConfig() {
           setIsLoaded(true);
           saveStartupSnapshot(fetchedInfo, phase1Sorted);
 
-          // Phase 2: Deferred Non-Blocking PowerShell Enrichment for Disabled Adapters & NDIS Virtual Flags
+          // Phase 2: Deferred Non-Blocking Dual Query (PowerShell Get-NetAdapter + WMI Win32_NetworkAdapter + Tcpip Registry)
           setIsBackgroundSyncing(true);
           void (async () => {
             try {
@@ -561,87 +562,357 @@ export function useSystemConfig() {
               await new Promise(resolve => setTimeout(resolve, 16));
               if (!isMountedRef.current || fetchGenerationRef.current !== gen) return;
 
-              let disabledNetAdapters: Array<{ id?: string; name: string; macAddress?: string; isVirtual?: boolean; description?: string }> = [];
-              const virtualNetNames = new Set<string>();
+              const normalizeGuid = (val?: string | null) =>
+                (val || '').replace(/[{}]/g, '').trim().toLowerCase();
+              const normalizeMac = (val?: string | null) => {
+                const hex = (val || '').replace(/[^0-9a-fA-F]/g, '').toUpperCase();
+                if (hex.length !== 12 || /^0+$/.test(hex)) return '';
+                return hex.match(/.{2}/g)?.join(':') || '';
+              };
+              const parseMultiReg = (raw: unknown): string[] => {
+                if (Array.isArray(raw)) {
+                  return raw.map(v => String(v || '').trim()).filter(s => s && s !== '0.0.0.0');
+                }
+                if (typeof raw === 'string') {
+                  return raw.split(/[\r\n,;\s]+/).map(s => s.trim()).filter(s => s && s !== '0.0.0.0');
+                }
+                return [];
+              };
 
-              const psPresent = await executePowerShell(
-                `try { @(Get-NetAdapter -IncludeHidden:$false -ErrorAction SilentlyContinue | Select-Object -Property Name,Status,MacAddress,Virtual,InterfaceDescription,InterfaceGuid) | ConvertTo-Json -Compress } catch { '[]' }`,
-                false
-              );
+              const psDualScript = `
+$ErrorActionPreference = 'SilentlyContinue'
+$net = @()
+try {
+  $net = @(Get-NetAdapter -IncludeHidden:$false -ErrorAction SilentlyContinue | ForEach-Object {
+    $guid = if ($_.InterfaceGuid) { $_.InterfaceGuid.ToString() } else { '' }
+    $mac = if ($_.MacAddress) { $_.MacAddress } elseif ($_.PermanentAddress) { $_.PermanentAddress } else { '' }
+    [PSCustomObject]@{
+      Name = $_.Name
+      Status = [string]$_.Status
+      StatusCode = [int]$_.Status
+      AdminStatus = [string]$_.AdminStatus
+      AdminStatusCode = [int]$_.AdminStatus
+      MacAddress = $mac
+      PermanentAddress = [string]$_.PermanentAddress
+      Virtual = [bool]$_.Virtual
+      InterfaceDescription = [string]$_.InterfaceDescription
+      InterfaceGuid = $guid
+    }
+  })
+} catch {}
+
+$wmi = @()
+try {
+  $wmiRaw = Get-CimInstance -ClassName Win32_NetworkAdapter -ErrorAction SilentlyContinue
+  if (-not $wmiRaw) {
+    $wmiRaw = Get-WmiObject -Class Win32_NetworkAdapter -ErrorAction SilentlyContinue
+  }
+  $wmi = @($wmiRaw | Where-Object { $_.NetConnectionID } | ForEach-Object {
+    [PSCustomObject]@{
+      NetConnectionID = [string]$_.NetConnectionID
+      Name = [string]$_.Name
+      Description = [string]$_.Description
+      MACAddress = [string]$_.MACAddress
+      GUID = [string]$_.GUID
+      NetEnabled = $_.NetEnabled
+      ConfigManagerErrorCode = if ($null -ne $_.ConfigManagerErrorCode) { [int]$_.ConfigManagerErrorCode } else { -1 }
+      PhysicalAdapter = $_.PhysicalAdapter
+    }
+  })
+} catch {}
+
+$regConfigs = @{}
+try {
+  $seenGuids = @{}
+  foreach ($n in $net) {
+    if ($n.InterfaceGuid -and (($n.Status -eq 'Disabled') -or ($n.StatusCode -eq 3) -or ($n.AdminStatus -eq 'Down') -or ($n.AdminStatusCode -eq 2))) {
+      $g = ($n.InterfaceGuid -replace '[{}]', '').ToLowerInvariant()
+      if ($g) { $seenGuids[$g] = $true }
+    }
+  }
+  foreach ($w in $wmi) {
+    if ($w.GUID -and ($w.ConfigManagerErrorCode -eq 22)) {
+      $g = ($w.GUID -replace '[{}]', '').ToLowerInvariant()
+      if ($g) { $seenGuids[$g] = $true }
+    }
+  }
+  foreach ($g in $seenGuids.Keys) {
+    $regPath = "HKLM:\\SYSTEM\\CurrentControlSet\\Services\\Tcpip\\Parameters\\Interfaces\\{$g}"
+    if (Test-Path $regPath) {
+      $props = Get-ItemProperty -Path $regPath -ErrorAction SilentlyContinue
+      if ($props) {
+        $regConfigs[$g] = [PSCustomObject]@{
+          EnableDHCP = if ($null -ne $props.EnableDHCP) { [int]$props.EnableDHCP } else { 1 }
+          IPAddress = $props.IPAddress
+          SubnetMask = $props.SubnetMask
+          DefaultGateway = $props.DefaultGateway
+          NameServer = [string]$props.NameServer
+        }
+      }
+    }
+  }
+} catch {}
+
+[PSCustomObject]@{
+  net = $net
+  wmi = $wmi
+  reg = $regConfigs
+} | ConvertTo-Json -Depth 5 -Compress
+`;
+
+              const psPresent = await executePowerShell(psDualScript, false);
 
               if (!isMountedRef.current || fetchGenerationRef.current !== gen) return;
 
+              type DualRecord = {
+                id?: string;
+                guidNorm: string;
+                name: string;
+                macAddress: string;
+                isVirtual?: boolean;
+                description?: string;
+                isDisabled: boolean;
+                savedReg?: {
+                  isDhcp: boolean;
+                  ipAddress: string;
+                  subnetMask: string;
+                  gateway: string;
+                  primaryDns: string;
+                  secondaryDns: string;
+                  additionalIps: Array<{ ipAddress: string; subnetMask: string }>;
+                };
+              };
+
+              const virtualNetNames = new Set<string>();
+              const dualRecords = new Map<string, DualRecord>();
+
+              const parseSavedReg = (regObj: any): DualRecord['savedReg'] | undefined => {
+                if (!regObj || typeof regObj !== 'object') return undefined;
+                const isDhcp = Number(regObj.EnableDHCP ?? 1) !== 0;
+                const nsTokens = parseMultiReg(regObj.NameServer);
+                const primaryDns = nsTokens[0] || '';
+                const secondaryDns = (nsTokens[1] && nsTokens[1] !== primaryDns) ? nsTokens[1] : '';
+                if (isDhcp) {
+                  return {
+                    isDhcp: true,
+                    ipAddress: '',
+                    subnetMask: '',
+                    gateway: '',
+                    primaryDns,
+                    secondaryDns,
+                    additionalIps: []
+                  };
+                }
+                const ips = parseMultiReg(regObj.IPAddress);
+                const masks = parseMultiReg(regObj.SubnetMask);
+                const gws = parseMultiReg(regObj.DefaultGateway);
+                const ipAddress = ips[0] || '';
+                const subnetMask = ipAddress ? (masks[0] || '255.255.255.0') : '';
+                const gateway = gws[0] || '';
+                const additionalIps: Array<{ ipAddress: string; subnetMask: string }> = [];
+                for (let i = 1; i < ips.length; i++) {
+                  if (ips[i] !== ipAddress && !additionalIps.some(s => s.ipAddress === ips[i])) {
+                    additionalIps.push({
+                      ipAddress: ips[i],
+                      subnetMask: masks[i] || subnetMask || '255.255.255.0'
+                    });
+                  }
+                }
+                return {
+                  isDhcp: false,
+                  ipAddress,
+                  subnetMask,
+                  gateway,
+                  primaryDns,
+                  secondaryDns,
+                  additionalIps
+                };
+              };
+
               if (psPresent.stdout) {
                 const trimmed = psPresent.stdout.trim();
-                let parsed: any[] = [];
-                if (trimmed.startsWith('[')) {
-                  parsed = JSON.parse(trimmed);
-                } else if (trimmed.startsWith('{')) {
-                  const single = JSON.parse(trimmed);
-                  if (single.Name) parsed = [single];
-                }
-                if (Array.isArray(parsed) && parsed.length > 0) {
-                  for (const item of parsed) {
-                    if (item.Name) {
-                      const nLower = String(item.Name).toLowerCase();
-                      const isItemVirt = item.Virtual === true || isVirtualAdapter(item.Name, undefined, item.InterfaceDescription, item.Virtual, item.MacAddress);
-                      if (isItemVirt) {
-                        virtualNetNames.add(nLower);
+                const jsonStart = trimmed.indexOf('{');
+                const jsonPayload = jsonStart >= 0 ? trimmed.slice(jsonStart) : '';
+                if (jsonPayload) {
+                  const payload = JSON.parse(jsonPayload);
+                  const regMap: Record<string, any> = (payload.reg && typeof payload.reg === 'object') ? payload.reg : {};
+                  const netList: any[] = Array.isArray(payload.net) ? payload.net : (payload.net?.Name ? [payload.net] : []);
+                  const wmiList: any[] = Array.isArray(payload.wmi) ? payload.wmi : (payload.wmi?.NetConnectionID ? [payload.wmi] : []);
+
+                  for (const item of netList) {
+                    if (!item?.Name) continue;
+                    const nameStr = String(item.Name).trim();
+                    const nLower = nameStr.toLowerCase();
+                    const macNorm = normalizeMac(item.MacAddress) || normalizeMac(item.PermanentAddress);
+                    const isItemVirt = item.Virtual === true || isVirtualAdapter(nameStr, undefined, item.InterfaceDescription, item.Virtual, macNorm);
+                    if (isItemVirt) {
+                      virtualNetNames.add(nLower);
+                    }
+                    const statusLower = String(item.Status || '').toLowerCase();
+                    const adminLower = String(item.AdminStatus || '').toLowerCase();
+                    const isDisabled =
+                      statusLower === 'disabled' ||
+                      Number(item.StatusCode) === 3 ||
+                      adminLower === 'down' ||
+                      Number(item.AdminStatusCode) === 2;
+                    const guidNorm = normalizeGuid(item.InterfaceGuid);
+                    const key = guidNorm || nLower;
+                    dualRecords.set(key, {
+                      id: item.InterfaceGuid ? String(item.InterfaceGuid).trim() : undefined,
+                      guidNorm,
+                      name: nameStr,
+                      macAddress: macNorm,
+                      isVirtual: isItemVirt,
+                      description: item.InterfaceDescription ? String(item.InterfaceDescription).trim() : undefined,
+                      isDisabled,
+                      savedReg: guidNorm ? parseSavedReg(regMap[guidNorm]) : undefined
+                    });
+                  }
+
+                  for (const w of wmiList) {
+                    if (!w?.NetConnectionID) continue;
+                    const nameStr = String(w.NetConnectionID).trim();
+                    const nLower = nameStr.toLowerCase();
+                    const guidNorm = normalizeGuid(w.GUID);
+                    const macNorm = normalizeMac(w.MACAddress);
+                    const descStr = String(w.Description || w.Name || '').trim();
+                    const isWmiDisabled = Number(w.ConfigManagerErrorCode) === 22;
+                    const isItemVirt =
+                      (w.PhysicalAdapter === false && isVirtualAdapter(nameStr, undefined, descStr, undefined, macNorm)) ||
+                      isVirtualAdapter(nameStr, undefined, descStr, undefined, macNorm);
+                    if (isItemVirt) {
+                      virtualNetNames.add(nLower);
+                    }
+
+                    // Find matching record from Get-NetAdapter by GUID or Name
+                    let existing: DualRecord | undefined = guidNorm ? dualRecords.get(guidNorm) : undefined;
+                    if (!existing) {
+                      for (const rec of dualRecords.values()) {
+                        if (rec.name.toLowerCase() === nLower) {
+                          existing = rec;
+                          break;
+                        }
                       }
-                      if (item.Status === 'Disabled') {
-                        disabledNetAdapters.push({
-                          id: item.InterfaceGuid ? String(item.InterfaceGuid).trim() : undefined,
-                          name: item.Name,
-                          macAddress: item.MacAddress,
-                          isVirtual: isItemVirt,
-                          description: item.InterfaceDescription
-                        });
+                    }
+
+                    if (existing) {
+                      if (!existing.macAddress && macNorm) existing.macAddress = macNorm;
+                      if (!existing.description && descStr) existing.description = descStr;
+                      if (!existing.id && w.GUID) existing.id = String(w.GUID).trim();
+                      if (!existing.guidNorm && guidNorm) existing.guidNorm = guidNorm;
+                      if (isWmiDisabled) existing.isDisabled = true;
+                      if (!existing.savedReg && guidNorm && regMap[guidNorm]) {
+                        existing.savedReg = parseSavedReg(regMap[guidNorm]);
                       }
+                    } else if (isWmiDisabled) {
+                      const key = guidNorm || nLower;
+                      dualRecords.set(key, {
+                        id: w.GUID ? String(w.GUID).trim() : undefined,
+                        guidNorm,
+                        name: nameStr,
+                        macAddress: macNorm,
+                        isVirtual: isItemVirt,
+                        description: descStr,
+                        isDisabled: true,
+                        savedReg: guidNorm ? parseSavedReg(regMap[guidNorm]) : undefined
+                      });
                     }
                   }
                 }
               }
 
+              const findMatchingDual = (adapter: NetworkAdapter): DualRecord | undefined => {
+                const aGuid = normalizeGuid(adapter.id);
+                const aName = (adapter.name || '').toLowerCase();
+                const aMac = normalizeMac(adapter.macAddress);
+                for (const rec of dualRecords.values()) {
+                  if (aGuid && rec.guidNorm && aGuid === rec.guidNorm) return rec;
+                  if (aName && rec.name.toLowerCase() === aName) return rec;
+                  if (aMac && rec.macAddress && aMac === rec.macAddress) return rec;
+                }
+                return undefined;
+              };
+
               const enrichedActive: NetworkAdapter[] = activeParsed.map(adapter => {
-                const isVirt = adapter.isVirtual === true || virtualNetNames.has(adapter.name.toLowerCase());
-                return isVirt !== adapter.isVirtual || (isVirt && adapter.type !== 'Virtual')
-                  ? { ...adapter, isVirtual: isVirt, type: isVirt ? ('Virtual' as const) : adapter.type }
-                  : adapter;
+                const matchedDual = findMatchingDual(adapter);
+                const isVirt = adapter.isVirtual === true || virtualNetNames.has(adapter.name.toLowerCase()) || matchedDual?.isVirtual === true;
+                const resolvedDisabled = adapter.status === 'Disabled' || adapter.isEnabled === false || matchedDual?.isDisabled === true;
+                const resolvedMac = adapter.macAddress || matchedDual?.macAddress || '';
+
+                let next: NetworkAdapter = {
+                  ...adapter,
+                  isVirtual: isVirt,
+                  type: isVirt ? ('Virtual' as const) : adapter.type,
+                  macAddress: resolvedMac
+                };
+
+                if (resolvedDisabled) {
+                  next = {
+                    ...next,
+                    status: 'Disabled',
+                    isEnabled: false
+                  };
+                  if (matchedDual?.savedReg && !next.ipAddress && !next.primaryDns) {
+                    next = {
+                      ...next,
+                      isDhcp: matchedDual.savedReg.isDhcp,
+                      ipAddress: matchedDual.savedReg.ipAddress,
+                      subnetMask: matchedDual.savedReg.subnetMask,
+                      gateway: matchedDual.savedReg.gateway,
+                      primaryDns: matchedDual.savedReg.primaryDns,
+                      secondaryDns: matchedDual.savedReg.secondaryDns,
+                      additionalIps: matchedDual.savedReg.additionalIps
+                    };
+                  }
+                }
+
+                return next;
               });
 
+              const enrichedGuids = new Set(enrichedActive.map(a => normalizeGuid(a.id)).filter(Boolean));
               const enrichedNames = new Set(enrichedActive.map(a => a.name.toLowerCase()));
-              const enrichedMacs = new Set(enrichedActive.map(a => (a.macAddress || '').replace(/[:-]/g, '').toLowerCase()).filter(Boolean));
+              const enrichedMacs = new Set(enrichedActive.map(a => normalizeMac(a.macAddress)).filter(Boolean));
               const merged = [...enrichedActive];
 
-              for (const dis of disabledNetAdapters) {
-                const cleanDisMac = (dis.macAddress || '').replace(/[:-]/g, '').toLowerCase();
+              for (const dis of dualRecords.values()) {
+                if (!dis.isDisabled) continue;
+                const disGuid = dis.guidNorm;
+                const disNameLower = dis.name.toLowerCase();
+                const disMac = normalizeMac(dis.macAddress);
+                const alreadyExists =
+                  (disGuid && enrichedGuids.has(disGuid)) ||
+                  enrichedNames.has(disNameLower) ||
+                  (disMac && enrichedMacs.has(disMac));
+
+                const candidate: NetworkAdapter = {
+                  id: dis.id || disMac || dis.name,
+                  name: dis.name,
+                  type: (dis.isVirtual ?? isVirtualAdapter(dis.name, 'Ethernet', dis.description, undefined, disMac))
+                    ? 'Virtual'
+                    : (isWifiAdapter(dis.name, dis.description) ? 'Wi-Fi' : 'Ethernet'),
+                  status: 'Disabled',
+                  ipAddress: dis.savedReg?.ipAddress || '',
+                  subnetMask: dis.savedReg?.subnetMask || '',
+                  gateway: dis.savedReg?.gateway || '',
+                  primaryDns: dis.savedReg?.primaryDns || '',
+                  secondaryDns: dis.savedReg?.secondaryDns || '',
+                  macAddress: disMac,
+                  isDhcp: dis.savedReg ? dis.savedReg.isDhcp : true,
+                  isEnabled: false,
+                  isVirtual: dis.isVirtual ?? isVirtualAdapter(dis.name, 'Ethernet', dis.description, undefined, disMac),
+                  description: dis.description,
+                  additionalIps: dis.savedReg?.additionalIps || []
+                };
+
                 if (
-                  !enrichedNames.has(dis.name.toLowerCase()) &&
-                  (!cleanDisMac || !enrichedMacs.has(cleanDisMac)) &&
+                  !alreadyExists &&
                   !isFilterOrPseudoAdapter(dis.name, dis.description) &&
-                  !isGhostOrInvalidAdapter(dis)
+                  !isGhostOrInvalidAdapter(candidate)
                 ) {
-                  const isVirt = dis.isVirtual ?? isVirtualAdapter(dis.name, 'Ethernet', dis.description, undefined, dis.macAddress);
-                  const normalizedMac = dis.macAddress ? dis.macAddress.replace(/-/g, ':').toUpperCase() : '';
-                  merged.push({
-                    id: dis.id || normalizedMac || dis.name,
-                    name: dis.name,
-                    type: isVirt ? 'Virtual' : (isWifiAdapter(dis.name, dis.description) ? 'Wi-Fi' : 'Ethernet'),
-                    status: 'Disabled',
-                    ipAddress: '',
-                    subnetMask: '',
-                    gateway: '',
-                    primaryDns: '',
-                    secondaryDns: '',
-                    macAddress: normalizedMac,
-                    isDhcp: true,
-                    isEnabled: false,
-                    isVirtual: isVirt,
-                    description: dis.description,
-                    additionalIps: []
-                  });
-                  enrichedNames.add(dis.name.toLowerCase());
-                  if (cleanDisMac) enrichedMacs.add(cleanDisMac);
+                  merged.push(candidate);
+                  if (disGuid) enrichedGuids.add(disGuid);
+                  enrichedNames.add(disNameLower);
+                  if (disMac) enrichedMacs.add(disMac);
                 }
               }
 
@@ -727,6 +998,24 @@ export function useSystemConfig() {
             macAddress: 'A1:B2:C3:D4:E5:F6',
             isDhcp: true,
             additionalIps: []
+          },
+          {
+            id: 'mock-eth-2',
+            name: 'Ethernet 2',
+            type: 'Ethernet',
+            status: 'Disabled',
+            isEnabled: false,
+            isVirtual: false,
+            ipAddress: '10.10.10.50',
+            subnetMask: '255.255.255.0',
+            gateway: '10.10.10.1',
+            primaryDns: '168.126.63.1',
+            secondaryDns: '168.126.63.2',
+            macAddress: '00:1A:2B:99:88:77',
+            isDhcp: false,
+            additionalIps: [
+              { ipAddress: '10.10.20.50', subnetMask: '255.255.255.0' }
+            ]
           },
           {
             id: 'mock-veth-1',

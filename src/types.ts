@@ -16,6 +16,7 @@ export interface NetworkAdapter {
   macAddress: string;
   isDhcp: boolean;
   isEnabled: boolean;
+  ipv6Enabled?: boolean;
   isVirtual?: boolean;
   description?: string;
   additionalIps?: SecondaryIp[];

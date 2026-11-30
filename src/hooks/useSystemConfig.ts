@@ -20,6 +20,8 @@ interface ScriptComments {
   dnsStaticCmd: string;
   dnsDhcpCmd: string;
   toggleHeader: string;
+  enableIpv6Cmd: string;
+  disableIpv6Cmd: string;
 }
 
 const SCRIPT_COMMENTS: Record<Language, ScriptComments> = {
@@ -35,7 +37,9 @@ const SCRIPT_COMMENTS: Record<Language, ScriptComments> = {
     secondaryIpCmd: '# 다중(보조) IPv4 주소 추가',
     dnsStaticCmd: '# 고정 DNS 서버 설정',
     dnsDhcpCmd: '# DNS 서버 자동 할당(DHCP) 설정',
-    toggleHeader: '# IpName2 네트워크 어댑터 전원 제어 스크립트'
+    toggleHeader: '# IpName2 네트워크 어댑터 전원 제어 스크립트',
+    enableIpv6Cmd: '# 네트워크 어댑터 IPv6(ms_tcpip6) 프로토콜 활성화',
+    disableIpv6Cmd: '# 네트워크 어댑터 IPv6(ms_tcpip6) 프로토콜 비활성화'
   },
   en: {
     sysHeader: '# IpName2 System Configuration Script',
@@ -49,7 +53,9 @@ const SCRIPT_COMMENTS: Record<Language, ScriptComments> = {
     secondaryIpCmd: '# Add Secondary IPv4 Address',
     dnsStaticCmd: '# Configure Static DNS Servers',
     dnsDhcpCmd: '# Configure DHCP DNS Servers',
-    toggleHeader: '# IpName2 Network Adapter Power Control Script'
+    toggleHeader: '# IpName2 Network Adapter Power Control Script',
+    enableIpv6Cmd: '# Enable IPv6 (ms_tcpip6) binding on Network Adapter',
+    disableIpv6Cmd: '# Disable IPv6 (ms_tcpip6) binding on Network Adapter'
   },
   ja: {
     sysHeader: '# IpName2 システム設定変更スクリプト',
@@ -63,7 +69,9 @@ const SCRIPT_COMMENTS: Record<Language, ScriptComments> = {
     secondaryIpCmd: '# 追加(セカンダリ)IPv4アドレス設定',
     dnsStaticCmd: '# 固定DNSサーバー設定',
     dnsDhcpCmd: '# DNSサーバー自動取得(DHCP)設定',
-    toggleHeader: '# IpName2 ネットワークアダプター電源制御スクリプト'
+    toggleHeader: '# IpName2 ネットワークアダプター電源制御スクリプト',
+    enableIpv6Cmd: '# ネットワークアダプター IPv6 (ms_tcpip6) プロトコル有効化',
+    disableIpv6Cmd: '# ネットワークアダプター IPv6 (ms_tcpip6) プロトコル無効化'
   },
   zh: {
     sysHeader: '# IpName2 系统配置修改脚本',
@@ -77,7 +85,9 @@ const SCRIPT_COMMENTS: Record<Language, ScriptComments> = {
     secondaryIpCmd: '# 添加辅助 IPv4 地址',
     dnsStaticCmd: '# 配置静态 DNS 服务器',
     dnsDhcpCmd: '# 配置自动获取 DNS (DHCP)',
-    toggleHeader: '# IpName2 网络适配器开关控制脚本'
+    toggleHeader: '# IpName2 网络适配器开关控制脚本',
+    enableIpv6Cmd: '# 启用网络适配器 IPv6 (ms_tcpip6) 协议',
+    disableIpv6Cmd: '# 禁用网络适配器 IPv6 (ms_tcpip6) 协议'
   }
 };
 
@@ -536,16 +546,16 @@ export function useSystemConfig() {
               };
             });
 
+          const activeGuids = new Set(activeParsed.map(a => (a.id || '').replace(/[{}]/g, '').trim().toLowerCase()).filter(Boolean));
           const activeNames = new Set(activeParsed.map(a => a.name.toLowerCase()));
-          const activeMacs = new Set(activeParsed.map(a => (a.macAddress || '').replace(/[:-]/g, '').toLowerCase()).filter(Boolean));
 
           // Temporarily preserve previously known disabled adapters until Phase 2 confirms
           const carriedDisabled = adaptersRef.current.filter(prev => {
             if (prev.id === 'loading' || prev.id === 'error') return false;
             if (prev.status !== 'Disabled' && prev.isEnabled !== false) return false;
+            const prevGuid = (prev.id || '').replace(/[{}]/g, '').trim().toLowerCase();
             const prevName = (prev.name || '').toLowerCase();
-            const prevMac = (prev.macAddress || '').replace(/[:-]/g, '').toLowerCase();
-            return !activeNames.has(prevName) && (!prevMac || !activeMacs.has(prevMac));
+            return (!prevGuid || !activeGuids.has(prevGuid)) && !activeNames.has(prevName);
           });
 
           const phase1Sorted = sortAdaptersAndEnforcePrimaryIp([...activeParsed, ...carriedDisabled]);
@@ -585,17 +595,15 @@ $net = @()
 try {
   $net = @(Get-NetAdapter -IncludeHidden:$false -ErrorAction SilentlyContinue | ForEach-Object {
     $guid = if ($_.InterfaceGuid) { $_.InterfaceGuid.ToString() } else { '' }
-    $mac = if ($_.MacAddress) { $_.MacAddress } elseif ($_.PermanentAddress) { $_.PermanentAddress } else { '' }
+    $mac = if ($_.MacAddress) { [string]$_.MacAddress } elseif ($_.PermanentAddress) { [string]$_.PermanentAddress } else { '' }
     [PSCustomObject]@{
-      Name = $_.Name
-      Status = [string]$_.Status
-      StatusCode = [int]$_.Status
-      AdminStatus = [string]$_.AdminStatus
-      AdminStatusCode = [int]$_.AdminStatus
+      Name = [string]$_.Name
+      Status = if ($null -ne $_.Status) { [string]$_.Status } else { '' }
+      AdminStatus = if ($null -ne $_.AdminStatus) { [string]$_.AdminStatus } else { '' }
       MacAddress = $mac
-      PermanentAddress = [string]$_.PermanentAddress
+      PermanentAddress = if ($null -ne $_.PermanentAddress) { [string]$_.PermanentAddress } else { '' }
       Virtual = [bool]$_.Virtual
-      InterfaceDescription = [string]$_.InterfaceDescription
+      InterfaceDescription = if ($null -ne $_.InterfaceDescription) { [string]$_.InterfaceDescription } else { '' }
       InterfaceGuid = $guid
     }
   })
@@ -625,7 +633,9 @@ $regConfigs = @{}
 try {
   $seenGuids = @{}
   foreach ($n in $net) {
-    if ($n.InterfaceGuid -and (($n.Status -eq 'Disabled') -or ($n.StatusCode -eq 3) -or ($n.AdminStatus -eq 'Down') -or ($n.AdminStatusCode -eq 2))) {
+    $st = ([string]$n.Status).ToLowerInvariant()
+    $ad = ([string]$n.AdminStatus).ToLowerInvariant()
+    if ($n.InterfaceGuid -and (($st -eq 'disabled') -or ($ad -eq 'down') -or ($ad -eq '2'))) {
       $g = ($n.InterfaceGuid -replace '[{}]', '').ToLowerInvariant()
       if ($g) { $seenGuids[$g] = $true }
     }
@@ -653,10 +663,20 @@ try {
   }
 } catch {}
 
+$ipv6Map = @{}
+try {
+  Get-NetAdapterBinding -ComponentID 'ms_tcpip6' -IncludeHidden:$false -ErrorAction SilentlyContinue | ForEach-Object {
+    if ($_.Name) {
+      $ipv6Map[$_.Name.ToLowerInvariant()] = [bool]$_.Enabled
+    }
+  }
+} catch {}
+
 [PSCustomObject]@{
   net = $net
   wmi = $wmi
   reg = $regConfigs
+  ipv6 = $ipv6Map
 } | ConvertTo-Json -Depth 5 -Compress
 `;
 
@@ -672,6 +692,7 @@ try {
                 isVirtual?: boolean;
                 description?: string;
                 isDisabled: boolean;
+                isConnected?: boolean;
                 savedReg?: {
                   isDhcp: boolean;
                   ipAddress: string;
@@ -685,6 +706,7 @@ try {
 
               const virtualNetNames = new Set<string>();
               const dualRecords = new Map<string, DualRecord>();
+              const ipv6StatusByName = new Map<string, boolean>();
 
               const parseSavedReg = (regObj: any): DualRecord['savedReg'] | undefined => {
                 if (!regObj || typeof regObj !== 'object') return undefined;
@@ -736,6 +758,13 @@ try {
                 if (jsonPayload) {
                   const payload = JSON.parse(jsonPayload);
                   const regMap: Record<string, any> = (payload.reg && typeof payload.reg === 'object') ? payload.reg : {};
+                  if (payload.ipv6 && typeof payload.ipv6 === 'object') {
+                    for (const [k, v] of Object.entries(payload.ipv6)) {
+                      if (typeof v === 'boolean') {
+                        ipv6StatusByName.set(k.trim().toLowerCase(), v);
+                      }
+                    }
+                  }
                   const netList: any[] = Array.isArray(payload.net) ? payload.net : (payload.net?.Name ? [payload.net] : []);
                   const wmiList: any[] = Array.isArray(payload.wmi) ? payload.wmi : (payload.wmi?.NetConnectionID ? [payload.wmi] : []);
 
@@ -748,13 +777,13 @@ try {
                     if (isItemVirt) {
                       virtualNetNames.add(nLower);
                     }
-                    const statusLower = String(item.Status || '').toLowerCase();
-                    const adminLower = String(item.AdminStatus || '').toLowerCase();
+                    const statusLower = String(item.Status || '').trim().toLowerCase();
+                    const adminLower = String(item.AdminStatus || '').trim().toLowerCase();
                     const isDisabled =
                       statusLower === 'disabled' ||
-                      Number(item.StatusCode) === 3 ||
                       adminLower === 'down' ||
-                      Number(item.AdminStatusCode) === 2;
+                      adminLower === '2';
+                    const isConnected = statusLower === 'up';
                     const guidNorm = normalizeGuid(item.InterfaceGuid);
                     const key = guidNorm || nLower;
                     dualRecords.set(key, {
@@ -765,6 +794,7 @@ try {
                       isVirtual: isItemVirt,
                       description: item.InterfaceDescription ? String(item.InterfaceDescription).trim() : undefined,
                       isDisabled,
+                      isConnected,
                       savedReg: guidNorm ? parseSavedReg(regMap[guidNorm]) : undefined
                     });
                   }
@@ -823,12 +853,29 @@ try {
 
               const findMatchingDual = (adapter: NetworkAdapter): DualRecord | undefined => {
                 const aGuid = normalizeGuid(adapter.id);
-                const aName = (adapter.name || '').toLowerCase();
+                const aName = (adapter.name || '').trim().toLowerCase();
                 const aMac = normalizeMac(adapter.macAddress);
-                for (const rec of dualRecords.values()) {
-                  if (aGuid && rec.guidNorm && aGuid === rec.guidNorm) return rec;
-                  if (aName && rec.name.toLowerCase() === aName) return rec;
-                  if (aMac && rec.macAddress && aMac === rec.macAddress) return rec;
+                // 1. Exact GUID match (unambiguous even when virtual/bridged adapters share MACs)
+                if (aGuid) {
+                  for (const rec of dualRecords.values()) {
+                    if (rec.guidNorm && aGuid === rec.guidNorm) return rec;
+                  }
+                }
+                // 2. Exact adapter Name match (only if GUIDs do not conflict)
+                if (aName) {
+                  for (const rec of dualRecords.values()) {
+                    if (rec.name.toLowerCase() === aName && (!aGuid || !rec.guidNorm || aGuid === rec.guidNorm)) {
+                      return rec;
+                    }
+                  }
+                }
+                // 3. MAC fallback only when neither side has a GUID and names do not conflict
+                if (aMac && !aGuid) {
+                  for (const rec of dualRecords.values()) {
+                    if (!rec.guidNorm && rec.macAddress && aMac === rec.macAddress && (!aName || rec.name.toLowerCase() === aName)) {
+                      return rec;
+                    }
+                  }
                 }
                 return undefined;
               };
@@ -836,14 +883,22 @@ try {
               const enrichedActive: NetworkAdapter[] = activeParsed.map(adapter => {
                 const matchedDual = findMatchingDual(adapter);
                 const isVirt = adapter.isVirtual === true || virtualNetNames.has(adapter.name.toLowerCase()) || matchedDual?.isVirtual === true;
-                const resolvedDisabled = adapter.status === 'Disabled' || adapter.isEnabled === false || matchedDual?.isDisabled === true;
+                // Phase 2 Get-NetAdapter / WMI is authoritative when present so false Phase 1 Disabled flags get corrected
+                const resolvedDisabled = matchedDual
+                  ? matchedDual.isDisabled
+                  : (adapter.status === 'Disabled' || adapter.isEnabled === false);
                 const resolvedMac = adapter.macAddress || matchedDual?.macAddress || '';
+
+                const resolvedIpv6 = ipv6StatusByName.has(adapter.name.toLowerCase())
+                  ? ipv6StatusByName.get(adapter.name.toLowerCase())!
+                  : (adapter.ipv6Enabled ?? true);
 
                 let next: NetworkAdapter = {
                   ...adapter,
                   isVirtual: isVirt,
                   type: isVirt ? ('Virtual' as const) : adapter.type,
-                  macAddress: resolvedMac
+                  macAddress: resolvedMac,
+                  ipv6Enabled: resolvedIpv6
                 };
 
                 if (resolvedDisabled) {
@@ -864,6 +919,12 @@ try {
                       additionalIps: matchedDual.savedReg.additionalIps
                     };
                   }
+                } else if (next.status === 'Disabled' || next.isEnabled === false) {
+                  next = {
+                    ...next,
+                    isEnabled: true,
+                    status: matchedDual?.isConnected ? 'Connected' : (next.ipAddress ? 'Connected' : 'Disconnected')
+                  };
                 }
 
                 return next;
@@ -882,7 +943,7 @@ try {
                 const alreadyExists =
                   (disGuid && enrichedGuids.has(disGuid)) ||
                   enrichedNames.has(disNameLower) ||
-                  (disMac && enrichedMacs.has(disMac));
+                  (!disGuid && disMac && enrichedMacs.has(disMac));
 
                 const candidate: NetworkAdapter = {
                   id: dis.id || disMac || dis.name,
@@ -899,6 +960,7 @@ try {
                   macAddress: disMac,
                   isDhcp: dis.savedReg ? dis.savedReg.isDhcp : true,
                   isEnabled: false,
+                  ipv6Enabled: ipv6StatusByName.has(disNameLower) ? ipv6StatusByName.get(disNameLower)! : true,
                   isVirtual: dis.isVirtual ?? isVirtualAdapter(dis.name, 'Ethernet', dis.description, undefined, disMac),
                   description: dis.description,
                   additionalIps: dis.savedReg?.additionalIps || []
@@ -971,6 +1033,7 @@ try {
             type: 'Ethernet',
             status: 'Connected',
             isEnabled: true,
+            ipv6Enabled: true,
             isVirtual: false,
             ipAddress: '192.168.1.100',
             subnetMask: '255.255.255.0',
@@ -989,6 +1052,7 @@ try {
             type: 'Wi-Fi',
             status: 'Disconnected',
             isEnabled: true,
+            ipv6Enabled: true,
             isVirtual: false,
             ipAddress: '',
             subnetMask: '',
@@ -1005,6 +1069,7 @@ try {
             type: 'Ethernet',
             status: 'Disabled',
             isEnabled: false,
+            ipv6Enabled: false,
             isVirtual: false,
             ipAddress: '10.10.10.50',
             subnetMask: '255.255.255.0',
@@ -1023,6 +1088,7 @@ try {
             type: 'Virtual',
             status: 'Connected',
             isEnabled: true,
+            ipv6Enabled: true,
             isVirtual: true,
             ipAddress: '172.28.16.1',
             subnetMask: '255.255.240.0',
@@ -1059,7 +1125,7 @@ try {
 
   const [isSaving, setIsSaving] = useState(false);
   const isSavingRef = useRef(false);
-  const [toast, setToast] = useState<{show: boolean, message: string, type: 'success' | 'error'}>({
+  const [toast, setToast] = useState<{show: boolean, message: string, type: 'success' | 'error' | 'info'}>({
     show: false,
     message: '',
     type: 'success'
@@ -1067,7 +1133,7 @@ try {
 
   const toastTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
 
-  const showToast = useCallback((message: string, type: 'success' | 'error' = 'success') => {
+  const showToast = useCallback((message: string, type: 'success' | 'error' | 'info' = 'success') => {
     if (!isMountedRef.current) return;
     if (toastTimerRef.current) {
       clearTimeout(toastTimerRef.current);
@@ -1490,7 +1556,7 @@ try {
       const newEnabled = targetState !== undefined ? targetState : !adapter.isEnabled;
 
       // Optimistically update the UI state immediately for instant feedback
-      setAdapters(prev => prev.map(a => (a.id === adapterId || a.name === adapter.name) ? {
+      setAdapters(prev => prev.map(a => a.id === adapterId ? {
         ...a,
         isEnabled: newEnabled,
         status: newEnabled ? (a.ipAddress ? 'Connected' : 'Disconnected') : 'Disabled'
@@ -1522,7 +1588,7 @@ try {
 
         if (response.code !== 0) {
           console.error("PowerShell Error:", response.code, response.stderr || response.stdout);
-          setAdapters(prev => prev.map(a => (a.id === adapterId || a.name === adapter.name) ? {
+          setAdapters(prev => prev.map(a => a.id === adapterId ? {
             ...a,
             isEnabled: prevEnabled,
             status: prevStatus
@@ -1560,7 +1626,7 @@ try {
       } else {
         // Web Preview Mock
         dirtyAdapterIdsRef.current.delete(adapterId);
-        const nextAdapters = adaptersRef.current.map(a => (a.id === adapter.id || a.name === adapter.name) ? {
+        const nextAdapters = adaptersRef.current.map(a => a.id === adapter.id ? {
           ...a,
           isEnabled: newEnabled,
           status: (newEnabled ? (a.ipAddress ? 'Connected' : 'Disconnected') : 'Disabled') as NetworkAdapter['status']
@@ -1574,10 +1640,138 @@ try {
       console.error("Failed to toggle adapter:", err);
       if (isMountedRef.current) {
         if (targetAdapter) {
-          setAdapters(prev => prev.map(a => (a.id === adapterId || a.name === targetAdapter!.name) ? {
+          setAdapters(prev => prev.map(a => a.id === adapterId ? {
             ...a,
             isEnabled: prevEnabled,
             status: prevStatus
+          } : a));
+          if (!hadPreExistingDirtyEdits) {
+            dirtyAdapterIdsRef.current.delete(adapterId);
+          }
+        }
+        showToast(t('applyError'), 'error');
+        if (isTauriEnv()) {
+          await fetchInitialData();
+        }
+      }
+    } finally {
+      isSavingRef.current = false;
+      if (isMountedRef.current) {
+        setIsSaving(false);
+      }
+    }
+  }, [systemInfo, fetchInitialData, language, t, showToast]);
+
+  const toggleAdapterIpv6 = useCallback(async (adapterId: string) => {
+    if (isSavingRef.current) return;
+    isSavingRef.current = true;
+    setIsSaving(true);
+    let targetAdapter: NetworkAdapter | undefined;
+    let prevIpv6 = true;
+    let hadPreExistingDirtyEdits = false;
+    try {
+      const adapter = adaptersRef.current.find(a => a.id === adapterId);
+      if (!adapter) {
+        return;
+      }
+
+      targetAdapter = adapter;
+      prevIpv6 = adapter.ipv6Enabled !== false;
+      const nextIpv6 = !prevIpv6;
+      hadPreExistingDirtyEdits = dirtyAdapterIdsRef.current.has(adapterId);
+
+      // Optimistic immediate UI feedback
+      setAdapters(prev => prev.map(a => a.id === adapterId ? {
+        ...a,
+        ipv6Enabled: nextIpv6
+      } : a));
+
+      if (isTauriEnv()) {
+        const comments = getScriptComments(language);
+        const safeAdapterName = escapePsDoubleQuoted(adapter.name);
+        const cmd = nextIpv6
+          ? `${comments.enableIpv6Cmd}\nEnable-NetAdapterBinding -Name "${safeAdapterName}" -ComponentID ms_tcpip6 -Confirm:$false -ErrorAction Stop`
+          : `${comments.disableIpv6Cmd}\nDisable-NetAdapterBinding -Name "${safeAdapterName}" -ComponentID ms_tcpip6 -Confirm:$false -ErrorAction Stop`;
+
+        const wrappedScript = `
+          $ErrorActionPreference = 'Stop';
+          try {
+            & {
+              ${comments.netHeader}
+              ${cmd}
+            } 2>&1 | Out-Null
+            exit 0
+          } catch {
+            Write-Error $_
+            exit 1
+          }
+        `;
+
+        const response = await executePowerShell(wrappedScript, !systemInfo.isAdmin);
+        if (!isMountedRef.current) return;
+
+        if (response.code !== 0) {
+          console.error("IPv6 PowerShell Error:", response.code, response.stderr || response.stdout);
+          setAdapters(prev => prev.map(a => a.id === adapterId ? {
+            ...a,
+            ipv6Enabled: prevIpv6
+          } : a));
+          if (!hadPreExistingDirtyEdits) {
+            dirtyAdapterIdsRef.current.delete(adapterId);
+          }
+          showToast(t('applyError'), 'error');
+          await fetchInitialData();
+          return;
+        }
+
+        if (!hadPreExistingDirtyEdits) {
+          dirtyAdapterIdsRef.current.delete(adapterId);
+        }
+        showToast(
+          (nextIpv6 ? t('ipv6EnabledToast') : t('ipv6DisabledToast')).replace('{name}', adapter.name),
+          'success'
+        );
+
+        // Adaptive polling: wait briefly for Tcpip6\Linkage\Bind registry state to settle before refreshing
+        const targetNameLower = adapter.name.toLowerCase();
+        await new Promise(resolve => setTimeout(resolve, 300));
+        for (let attempt = 0; attempt < 5; attempt++) {
+          if (!isMountedRef.current) return;
+          try {
+            const { invoke } = await import('@tauri-apps/api/core');
+            const polled = await invoke<NetworkAdapter[]>('get_adapters');
+            const matched = polled.find(a => a.id === adapterId || a.name.toLowerCase() === targetNameLower);
+            if (matched && matched.ipv6Enabled === nextIpv6) {
+              break;
+            }
+          } catch {}
+          await new Promise(resolve => setTimeout(resolve, 300));
+        }
+
+        if (isMountedRef.current) {
+          await fetchInitialData();
+        }
+      } else {
+        // Web Preview Mock
+        const nextAdapters = adaptersRef.current.map(a => a.id === adapter.id ? {
+          ...a,
+          ipv6Enabled: nextIpv6
+        } : a);
+        setAdaptersState(nextAdapters);
+        setOriginalAdapters(nextAdapters);
+        saveStartupSnapshot(systemInfo, nextAdapters);
+        showToast(
+          (nextIpv6 ? t('ipv6EnabledToast') : t('ipv6DisabledToast')).replace('{name}', adapter.name),
+          'success'
+        );
+      }
+    } catch (err) {
+      console.error("Failed to toggle adapter IPv6:", err);
+      if (isMountedRef.current) {
+        if (targetAdapter) {
+          setAdapters(prev => prev.map(a => a.id === adapterId ? {
+            ...a,
+            ipv6Enabled: prevIpv6
           } : a));
           if (!hadPreExistingDirtyEdits) {
             dirtyAdapterIdsRef.current.delete(adapterId);
@@ -1628,6 +1822,7 @@ try {
     saveSystemInfo,
     saveNetworkConfig,
     toggleAdapterEnabled,
+    toggleAdapterIpv6,
     updateAdapter,
     updateSystemInfo,
     applyDns,

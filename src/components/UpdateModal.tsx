@@ -12,7 +12,7 @@ import {
   PackageCheck
 } from 'lucide-react';
 import { Modal } from './Modal';
-import { GitHubReleaseInfo } from '../hooks/useGitHubUpdate';
+import { GitHubReleaseInfo, UpdateStatusKey } from '../hooks/useGitHubUpdate';
 import { ExternalLink } from './ExternalLink';
 import { useLanguage } from '../contexts/LanguageContext';
 import type { InstallEnvironmentInfo, SelfUpdateStage } from '../types';
@@ -24,6 +24,7 @@ interface UpdateModalProps {
   latestRelease: GitHubReleaseInfo | null;
   updateAvailable: boolean;
   isChecking: boolean;
+  statusKey?: UpdateStatusKey;
   statusMessage?: string | null;
   repoUrl: string;
   onSkipVersion?: () => void;
@@ -55,6 +56,7 @@ export const UpdateModal: React.FC<UpdateModalProps> = ({
   latestRelease,
   updateAvailable,
   isChecking,
+  statusKey,
   statusMessage,
   repoUrl,
   onSkipVersion,
@@ -81,6 +83,7 @@ export const UpdateModal: React.FC<UpdateModalProps> = ({
     updateStage === 'installing' ||
     updateStage === 'relaunching';
   const isBusyStage = isLockedStage || updateStage === 'downloading';
+  const isConnectFailed = !updateAvailable && !isChecking && statusKey === 'connect_failed';
 
   const modeLabel =
     installEnv?.mode === 'installed'
@@ -116,6 +119,10 @@ export const UpdateModal: React.FC<UpdateModalProps> = ({
           ) : updateAvailable ? (
             <div className="p-1 rounded bg-primary/10 text-primary">
               <Sparkles size={16} className="animate-pulse" />
+            </div>
+          ) : isConnectFailed ? (
+            <div className="p-1 rounded bg-amber-500/10 text-amber-500">
+              <AlertTriangle size={16} />
             </div>
           ) : (
             <div className="p-1 rounded bg-emerald-500/10 text-emerald-500">
@@ -228,6 +235,20 @@ export const UpdateModal: React.FC<UpdateModalProps> = ({
             </div>
             <div>
               <h4 className="font-bold text-xs text-foreground">{t('checkingForUpdates')}</h4>
+              <p className="text-[10px] text-muted-foreground mt-0.5">
+                {t('currentVersionLabel')}: <strong>v{currentVersion}</strong>
+              </p>
+            </div>
+          </div>
+        ) : isConnectFailed ? (
+          <div className="p-4 rounded-xl bg-amber-500/5 border border-amber-500/30 flex items-center gap-3">
+            <div className="w-9 h-9 rounded-full bg-amber-500/15 border border-amber-500/25 text-amber-500 flex items-center justify-center shrink-0">
+              <AlertTriangle size={18} />
+            </div>
+            <div>
+              <h4 className="font-bold text-xs text-amber-700 dark:text-amber-300">
+                {statusMessage || t('updateConnectFailed')}
+              </h4>
               <p className="text-[10px] text-muted-foreground mt-0.5">
                 {t('currentVersionLabel')}: <strong>v{currentVersion}</strong>
               </p>

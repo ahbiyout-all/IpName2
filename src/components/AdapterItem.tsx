@@ -1,5 +1,5 @@
 import React, { memo, useState, useEffect, useRef } from 'react';
-import { Network, Wifi, Save, RefreshCw, Sparkles, Power, PowerOff, Layers, ShieldCheck, AlertTriangle, CheckCircle2, Plus, PlusCircle, Trash2 } from 'lucide-react';
+import { Network, Wifi, Save, RefreshCw, Sparkles, Power, PowerOff, Layers, ShieldCheck, AlertTriangle, CheckCircle2, Plus, PlusCircle, Trash2, Globe } from 'lucide-react';
 import { NetworkAdapter, NativeIpConflictResult } from '../types';
 import { useLanguage } from '../contexts/LanguageContext';
 import { CopyButton } from './CopyButton';
@@ -14,9 +14,10 @@ interface AdapterItemProps {
   onUpdate: (id: string, field: keyof NetworkAdapter | Partial<NetworkAdapter>, value?: any) => void;
   onSave: () => void;
   onRequestToggleEnabled?: (id: string, targetState: boolean, adapterName: string) => void;
+  onToggleIpv6?: (id: string) => void;
 }
 
-export const AdapterItem = memo(({ adapter, isSaving, onUpdate, onSave, onRequestToggleEnabled }: AdapterItemProps) => {
+export const AdapterItem = memo(({ adapter, isSaving, onUpdate, onSave, onRequestToggleEnabled, onToggleIpv6 }: AdapterItemProps) => {
   const { t } = useLanguage();
 
   // Smart IP helper enabled by default on app start, persisted in safeStorage
@@ -453,12 +454,13 @@ export const AdapterItem = memo(({ adapter, isSaving, onUpdate, onSave, onReques
 
   const primaryConflict = resolveConflictDisplay(conflictState);
   const isVirtual = adapter.type === 'Virtual' || adapter.isVirtual === true || isVirtualAdapter(adapter.name, adapter.type, adapter.description, adapter.isVirtual, adapter.macAddress);
+  const ipv6Enabled = adapter.ipv6Enabled !== false;
 
   return (
     <div className="card p-3">
-      <div className="flex items-center justify-between mb-2">
-        <div className="flex items-center gap-2">
-          <div className={`w-8 h-8 rounded-lg flex items-center justify-center ${
+      <div className="flex items-center justify-between gap-2 mb-2">
+        <div className="flex items-center gap-2 min-w-0 flex-1">
+          <div className={`w-8 h-8 rounded-lg flex items-center justify-center shrink-0 ${
             adapter.status === 'Connected'
               ? isVirtual
                 ? 'bg-amber-100 text-amber-600 dark:bg-amber-950/50 dark:text-amber-400'
@@ -494,23 +496,23 @@ export const AdapterItem = memo(({ adapter, isSaving, onUpdate, onSave, onReques
               <span className={`w-1.5 h-1.5 rounded-full shrink-0 ${adapter.status === 'Connected' ? 'bg-emerald-500' : adapter.status === 'Disabled' || !adapter.isEnabled ? 'bg-red-500' : 'bg-[var(--text-muted)]'}`} />
             </div>
             <div className="flex items-center gap-1 text-[9px] text-text-muted mt-0.5">
-              <span>{adapter.status === 'Connected' ? t('connected') : adapter.status === 'Disabled' || !adapter.isEnabled ? t('statusDisabled') : t('disconnected')}</span>
+              <span className="whitespace-nowrap">{adapter.status === 'Connected' ? t('connected') : adapter.status === 'Disabled' || !adapter.isEnabled ? t('statusDisabled') : t('disconnected')}</span>
               <span>•</span>
               <span className="font-semibold text-foreground/80 truncate max-w-[160px]">{isVirtual ? t('virtualNicDesc') : adapter.type === 'Wi-Fi' ? t('wirelessLan') : t('physicalNicDesc')}</span>
             </div>
           </div>
         </div>
-        <div className="flex items-center gap-1.5">
+        <div className="flex items-center gap-1.5 shrink-0">
           {/* 랜카드 사용 / 사용 안 함 버튼 (LAN Card Enable / Disable Button) */}
           {adapter.isEnabled ? (
             <button
               type="button"
               onClick={() => onRequestToggleEnabled ? onRequestToggleEnabled(adapter.id, false, adapter.name) : onUpdate(adapter.id, 'isEnabled', false)}
               disabled={isSaving}
-              className="flex items-center gap-1 px-2.5 py-1 text-[10px] font-bold rounded-md transition-all border border-red-200 dark:border-red-900/60 bg-red-50 hover:bg-red-100 text-red-700 dark:bg-red-950/40 dark:hover:bg-red-900/70 dark:text-red-300 active:scale-95 cursor-pointer disabled:opacity-50"
+              className="flex items-center gap-1 px-2.5 py-1 text-[10px] font-bold rounded-md transition-all border border-red-200 dark:border-red-900/60 bg-red-50 hover:bg-red-100 text-red-700 dark:bg-red-950/40 dark:hover:bg-red-900/70 dark:text-red-300 active:scale-95 cursor-pointer disabled:opacity-50 whitespace-nowrap"
               title={t('disableLanCard')}
             >
-              <PowerOff size={12} className="text-red-600 dark:text-red-400" />
+              <PowerOff size={12} className="text-red-600 dark:text-red-400 shrink-0" />
               <span>{t('disableLanCard')}</span>
             </button>
           ) : (
@@ -518,10 +520,10 @@ export const AdapterItem = memo(({ adapter, isSaving, onUpdate, onSave, onReques
               type="button"
               onClick={() => onRequestToggleEnabled ? onRequestToggleEnabled(adapter.id, true, adapter.name) : onUpdate(adapter.id, 'isEnabled', true)}
               disabled={isSaving}
-              className="flex items-center gap-1 px-2.5 py-1 text-[10px] font-bold rounded-md transition-all border border-emerald-300 dark:border-emerald-800 bg-emerald-50 hover:bg-emerald-100 text-emerald-700 dark:bg-emerald-950/40 dark:hover:bg-emerald-900/70 dark:text-emerald-300 active:scale-95 cursor-pointer disabled:opacity-50 animate-pulse"
+              className="flex items-center gap-1 px-2.5 py-1 text-[10px] font-bold rounded-md transition-all border border-emerald-300 dark:border-emerald-800 bg-emerald-50 hover:bg-emerald-100 text-emerald-700 dark:bg-emerald-950/40 dark:hover:bg-emerald-900/70 dark:text-emerald-300 active:scale-95 cursor-pointer disabled:opacity-50 animate-pulse whitespace-nowrap"
               title={t('enableLanCard')}
             >
-              <Power size={12} className="text-emerald-600 dark:text-emerald-400" />
+              <Power size={12} className="text-emerald-600 dark:text-emerald-400 shrink-0" />
               <span>{t('enableLanCard')}</span>
             </button>
           )}
@@ -540,7 +542,7 @@ export const AdapterItem = memo(({ adapter, isSaving, onUpdate, onSave, onReques
                 onUpdate(adapter.id, 'isDhcp', true);
               }}
               disabled={!adapter.isEnabled || isSaving}
-              className={`px-2 py-1 text-[9px] font-bold rounded transition-all ${adapter.isDhcp ? 'bg-[var(--card)] shadow-sm text-primary' : 'text-text-muted hover:text-foreground'} ${!adapter.isEnabled ? 'opacity-40 cursor-not-allowed' : ''}`}
+              className={`px-2 py-1 text-[9px] font-bold rounded transition-all whitespace-nowrap ${adapter.isDhcp ? 'bg-[var(--card)] shadow-sm text-primary' : 'text-text-muted hover:text-foreground'} ${!adapter.isEnabled ? 'opacity-40 cursor-not-allowed' : ''}`}
             >
               {t('auto')}
             </button>
@@ -548,7 +550,7 @@ export const AdapterItem = memo(({ adapter, isSaving, onUpdate, onSave, onReques
               type="button"
               onClick={() => onUpdate(adapter.id, 'isDhcp', false)}
               disabled={!adapter.isEnabled || isSaving}
-              className={`px-2 py-1 text-[9px] font-bold rounded transition-all ${!adapter.isDhcp ? 'bg-[var(--card)] shadow-sm text-primary' : 'text-text-muted hover:text-foreground'} ${!adapter.isEnabled ? 'opacity-40 cursor-not-allowed' : ''}`}
+              className={`px-2 py-1 text-[9px] font-bold rounded transition-all whitespace-nowrap ${!adapter.isDhcp ? 'bg-[var(--card)] shadow-sm text-primary' : 'text-text-muted hover:text-foreground'} ${!adapter.isEnabled ? 'opacity-40 cursor-not-allowed' : ''}`}
             >
               {t('manual')}
             </button>
@@ -559,12 +561,56 @@ export const AdapterItem = memo(({ adapter, isSaving, onUpdate, onSave, onReques
             type="button"
             onClick={onSave}
             disabled={isSaving || !adapter.isEnabled}
-            className="btn-primary py-1 px-2 text-[10px] flex items-center gap-1 disabled:opacity-50"
+            className="btn-primary py-1 px-2 text-[10px] flex items-center gap-1 disabled:opacity-50 whitespace-nowrap"
           >
-            {isSaving ? <RefreshCw size={12} className="animate-spin" /> : <Save size={12} />}
+            {isSaving ? <RefreshCw size={12} className="animate-spin shrink-0" /> : <Save size={12} className="shrink-0" />}
             <span>{t('applyChanges')}</span>
           </button>
         </div>
+      </div>
+
+      {/* One-Click Adapter IPv6 (ms_tcpip6) Toggle Strip */}
+      <div className="flex items-center justify-between gap-2 py-1.5 mb-2 border-y border-[var(--border)]">
+        <div className="flex items-center gap-1.5 min-w-0">
+          <Globe size={12} className={ipv6Enabled ? 'text-primary shrink-0' : 'text-text-muted shrink-0'} />
+          <span className="text-[10px] font-bold text-foreground whitespace-nowrap truncate">
+            {t('ipv6Protocol')}
+          </span>
+          <span aria-hidden="true" className="text-[10px] text-text-muted">·</span>
+          <span className={`text-[10px] font-semibold tabular-nums whitespace-nowrap ${
+            ipv6Enabled ? 'text-emerald-600 dark:text-emerald-400' : 'text-amber-600 dark:text-amber-400'
+          }`}>
+            {ipv6Enabled ? t('ipv6StateOn') : t('ipv6StateOff')}
+          </span>
+        </div>
+        <button
+          type="button"
+          role="switch"
+          aria-checked={ipv6Enabled}
+          aria-label={t('ipv6Protocol')}
+          onClick={() => onToggleIpv6 ? onToggleIpv6(adapter.id) : onUpdate(adapter.id, 'ipv6Enabled', !ipv6Enabled)}
+          disabled={isSaving}
+          title={t('ipv6ToggleTooltip')}
+          className={`inline-flex items-center gap-2 px-2 py-0.5 rounded-md text-[10px] font-bold border transition-all cursor-pointer active:scale-95 shrink-0 whitespace-nowrap disabled:opacity-50 disabled:cursor-not-allowed ${
+            ipv6Enabled
+              ? 'bg-emerald-50 hover:bg-emerald-100 text-emerald-700 border-emerald-300 dark:bg-emerald-950/40 dark:hover:bg-emerald-900/60 dark:text-emerald-300 dark:border-emerald-800'
+              : 'bg-[var(--input-bg)] hover:bg-[var(--card-hover)] text-text-muted border-[var(--border)]'
+          }`}
+        >
+          <span>{ipv6Enabled ? t('ipv6EnabledLabel') : t('ipv6DisabledLabel')}</span>
+          <span
+            aria-hidden="true"
+            className={`relative inline-flex h-3.5 w-6 shrink-0 items-center rounded-full transition-colors ${
+              ipv6Enabled ? 'bg-emerald-500' : 'bg-zinc-400 dark:bg-zinc-600'
+            }`}
+          >
+            <span
+              className={`inline-block h-2.5 w-2.5 transform rounded-full bg-white shadow-xs transition-transform ${
+                ipv6Enabled ? 'translate-x-3' : 'translate-x-0.5'
+              }`}
+            />
+          </span>
+        </button>
       </div>
 
       {!adapter.isEnabled && (

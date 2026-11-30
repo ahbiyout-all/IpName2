@@ -37,6 +37,7 @@
   - **SWR 시작 캐시·병렬 Win32 선표시·지연 PowerShell 보강·Tokio `spawn_blocking` 및 적응형 폴링 고속화** (v1.13.0)
   - **GitHub Releases 자동 감지·무인 바이너리 셀프 교체 및 자동 재실행 업데이터 모듈(`updater.rs`) 탑재** (v1.14.0)
   - **Windows '네트워크 연결(ncpa.cpl)' 원클릭 열기 버튼 및 무깜빡임 네이티브 실행 커맨드(`open_network_connections`) 탑재** (v1.15.0)
+  - **어댑터별 'IPv6 사용/해제(`ms_tcpip6`)' 원클릭 토글 스위치 및 Win32/PowerShell 이중 바인딩 상태 탐지 모듈 탑재** (v1.16.0)
 
 ### 1.3. PATCH (수정 버전 승급: `1.X.Y`)
 * **승급 기준**: 하위 호환성을 유지하는 **버그 수정, 성능 최적화, UI/UX 미세 조정 및 단순 설정 변경**이 발생했을 때 승급합니다.
@@ -69,6 +70,8 @@
   - 제작자·저작권(`AhBiYout`), GitHub 채널(`https://github.com/AhBiYout-all`), 공식 구글 블로그(`https://ahbiyoutvibe.blogspot.com/`) 및 소속 웹사이트(`https://www.cisnet.co.kr` / `(주)청운정보시스템 ( cisnet.co.kr )`) 일괄 정비 및 `Footer.tsx` 저작권 표시 추가 (v1.14.1)
   - 공식 GitHub 저장소 경로를 `https://github.com/ahbiyout-all/IpName2`로 전수 통일 및 `GITHUB_OWNER`·인스톨러·문서 동기화 (v1.14.2)
   - 비활성화('사용 안 함') 상태 랜카드 Win32 SetupAPI/CfgMgr32 + WMI/PowerShell + Tcpip 레지스트리 이중 탐지, 유령 필터 예외 보호 및 저장 고정 IP·DNS 읽기 전용 미리보기 복구 (v1.15.1)
+  - 단일 랜카드 비활성화 시 다른 미연결 물리/가상 랜카드가 `Disabled`로 오표시되던 Win32 `0x20` 플래그 및 PowerShell/MAC 교차 매칭 결함 교정 (v1.15.2)
+  - 9차 자아성찰 및 심층 감사(업데이터 취소 워치독·병렬 `stderr` 드레인·동적 UA 및 취소 직후 재시도 경합 차단, Win32 GUID 우선 격리 및 미연결 고정 IP 레지스트리 복원, `toggleAdapterIpv6` 적응형 폴링·엄격 ID 매칭, `info` 토스트·`connect_failed` 경고 배너 및 `650px` 줄바꿈 가드, `/docs` 전체 동기화) (v1.16.1)
   - 배치 스크립트 특수문자(`&`) 구문 오류 방지 및 CMD 중첩 괄호 파싱 결함 해결
 
 ---

@@ -227,7 +227,15 @@ export const translations = {
     manualDownloadFallback: '수동 다운로드',
     selfUpdateWebPreviewNotice: '웹 미리보기 모드입니다. 실제 Windows 데스크톱 앱에서는 바이너리 셀프 교체 및 자동 재실행이 수행됩니다.',
     selfUpdateDevBuildBlocked: '개발(Debug) 빌드에서는 소스 실행 파일을 덮어쓸 수 없습니다. 정식 Release 빌드에서 실행해 주세요.',
-    selfUpdateCancelledToast: '자동 업데이트가 취소되었습니다.'
+    selfUpdateCancelledToast: '자동 업데이트가 취소되었습니다.',
+    ipv6Protocol: 'IPv6 프로토콜 (TCP/IPv6)',
+    ipv6EnabledLabel: 'IPv6 사용',
+    ipv6DisabledLabel: 'IPv6 해제',
+    ipv6StateOn: '사용 중',
+    ipv6StateOff: '해제됨',
+    ipv6ToggleTooltip: '클릭 한 번으로 이 어댑터의 IPv6(ms_tcpip6) 사용/해제를 즉시 전환합니다.',
+    ipv6EnabledToast: '[{name}] IPv6 프로토콜이 활성화(사용)되었습니다.',
+    ipv6DisabledToast: '[{name}] IPv6 프로토콜이 비활성화(해제)되었습니다.'
   },
   en: {
     adminMode: 'System Administrator Mode',
@@ -453,7 +461,15 @@ export const translations = {
     manualDownloadFallback: 'Manual Download',
     selfUpdateWebPreviewNotice: 'Web preview mode: native binary self-replacement and auto-relaunch execute on the Windows desktop app.',
     selfUpdateDevBuildBlocked: 'Debug builds cannot self-replace. Please run this feature in a packaged Release build.',
-    selfUpdateCancelledToast: 'Auto-update was cancelled.'
+    selfUpdateCancelledToast: 'Auto-update was cancelled.',
+    ipv6Protocol: 'IPv6 Protocol (TCP/IPv6)',
+    ipv6EnabledLabel: 'IPv6 On',
+    ipv6DisabledLabel: 'IPv6 Off',
+    ipv6StateOn: 'Enabled',
+    ipv6StateOff: 'Disabled',
+    ipv6ToggleTooltip: 'One-click toggle to enable or disable IPv6 (ms_tcpip6) on this adapter.',
+    ipv6EnabledToast: '[{name}] IPv6 protocol has been enabled.',
+    ipv6DisabledToast: '[{name}] IPv6 protocol has been disabled.'
   },
   ja: {
     adminMode: 'システム管理者モード',
@@ -679,7 +695,15 @@ export const translations = {
     manualDownloadFallback: '手動ダウンロード',
     selfUpdateWebPreviewNotice: 'Web プレビューモードです。Windows デスクトップ版では実バイナリの自己置換と自動再起動が動作します。',
     selfUpdateDevBuildBlocked: '開発 (Debug) ビルドでは実行ファイルを上書きできません。Release ビルドでお試しください。',
-    selfUpdateCancelledToast: '自動アップデートがキャンセルされました。'
+    selfUpdateCancelledToast: '自動アップデートがキャンセルされました。',
+    ipv6Protocol: 'IPv6 プロトコル (TCP/IPv6)',
+    ipv6EnabledLabel: 'IPv6 有効',
+    ipv6DisabledLabel: 'IPv6 無効',
+    ipv6StateOn: '有効',
+    ipv6StateOff: '無効',
+    ipv6ToggleTooltip: 'ワンクリックでこのアダプターの IPv6 (ms_tcpip6) の有効/無効を切り替えます。',
+    ipv6EnabledToast: '[{name}] IPv6 プロトコルが有効になりました。',
+    ipv6DisabledToast: '[{name}] IPv6 プロトコルが無効になりました。'
   },
   zh: {
     adminMode: '系统管理员模式',
@@ -905,6 +929,14 @@ export const translations = {
     manualDownloadFallback: '手动下载',
     selfUpdateWebPreviewNotice: '当前为网页预览模式，在 Windows 桌面版中将执行真实的二进制自我替换与自动重启。',
     selfUpdateDevBuildBlocked: '开发 (Debug) 构建无法执行自我替换，请在正式 Release 构建中运行。',
-    selfUpdateCancelledToast: '已取消自动更新。'
+    selfUpdateCancelledToast: '已取消自动更新。',
+    ipv6Protocol: 'IPv6 协议 (TCP/IPv6)',
+    ipv6EnabledLabel: 'IPv6 启用',
+    ipv6DisabledLabel: 'IPv6 禁用',
+    ipv6StateOn: '已启用',
+    ipv6StateOff: '已禁用',
+    ipv6ToggleTooltip: '一键即时切换此网卡的 IPv6 (ms_tcpip6) 启用/禁用状态。',
+    ipv6EnabledToast: '[{name}] 已启用 IPv6 协议。',
+    ipv6DisabledToast: '[{name}] 已禁用 IPv6 协议。'
   }
 };

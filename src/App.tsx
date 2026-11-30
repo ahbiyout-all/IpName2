@@ -70,6 +70,7 @@ const AppContent: React.FC = () => {
     saveSystemInfo,
     saveNetworkConfig,
     toggleAdapterEnabled,
+    toggleAdapterIpv6,
     updateAdapter,
     updateSystemInfo,
     applyDns,
@@ -121,6 +122,7 @@ const AppContent: React.FC = () => {
     isModalOpen: isUpdateModalOpen,
     checkUpdate,
     dismissUpdate,
+    statusKey: updateStatusKey,
     statusMessage: updateStatusMessage,
     repoUrl,
     installEnv,
@@ -482,6 +484,7 @@ const AppContent: React.FC = () => {
                 targetState,
                 adapterName
               })}
+              onToggleIpv6={toggleAdapterIpv6}
               isSaving={isSaving}
             />
           )}
@@ -591,6 +594,7 @@ const AppContent: React.FC = () => {
             latestRelease={latestRelease}
             updateAvailable={updateAvailable}
             isChecking={isCheckingUpdate}
+            statusKey={updateStatusKey}
             statusMessage={updateStatusMessage}
             repoUrl={repoUrl}
             onSkipVersion={() => dismissUpdate(true)}

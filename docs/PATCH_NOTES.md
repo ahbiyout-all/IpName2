@@ -2,6 +2,52 @@
 
 본 문서는 **AhBiYout IpName2**의 버전별 업데이트 및 버그 수정 내역을 기록합니다.
 
+## [v1.16.1] - 2026-11-30
+
+### 1. 9차 자아성찰(Self-Reflection & Deep Audit) 전 계층 결함 수정 및 문서 정합성 강화
+* **자동 업데이터 다운로드 취소 지연·파이프 교착 및 UA 버전 하드코딩 해소 (`src-tauri/src/updater.rs`, `src/hooks/useGitHubUpdate.ts`)**:
+  - `perform_self_update_blocking`에서 PowerShell HTTP 헤더/스트림 대기 중 사용자가 업데이터를 취소할 때 `reader.lines()` 블로킹으로 즉시 중단되지 않던 결함을 해결하기 위해 백그라운드 취소 감시 워치독(`UPDATE_CANCELLED` 감지 시 `taskkill /F /T /PID` 즉시 종료)을 추가했습니다.
+  - `stderr`를 별도 스레드로 병렬 드레인하여 파이프 버퍼 데드락 위험을 제거하고, `User-Agent` 헤더를 `IpName2-AutoUpdater/1.14` 하드코딩에서 `CARGO_PKG_VERSION` 동적 주입(`IPNAME_UA`)으로 개선했습니다.
+  - `useGitHubUpdate.ts`에 `updateGenRef` 세대 카운터와 `activeUpdatePromiseRef` 직렬화 대기를 도입해 취소 직후 즉시 재시도할 때 발생하던 `"An update is already in progress."` 경합 오류를 원천 차단했습니다.
+* **Win32 비활성 어댑터 GUID 우선 격리 및 미연결 고정 IP 복원 (`src-tauri/src/windows_native.rs`)**:
+  - `get_adapters_native`와 `discover_disabled_adapters_win32`에서 `seen_guids`/`cm_disabled_guids` 대조 시 GUID 정규화(`{}` 제거·소문자)를 일관 적용하고, 유효한 GUID(`!id_norm.is_empty()`)가 있는 어댑터는 이름 기반 비활성 폴백을 타지 않도록 제한해 다중 물리/가상 NIC 교차 오판을 차단했습니다.
+  - 케이블 미연결(`Disconnected`) 상태의 고정 IP(`!is_dhcp`) 어댑터도 OS 스택에 바인딩된 IP가 비어 있을 경우 `Tcpip\Parameters\Interfaces\{GUID}` 레지스트리에서 저장된 고정 IP/서브넷/게이트웨이/DNS 설정을 함께 복원하도록 조건을 `(!is_enabled || !is_dhcp)`로 확장했습니다.
+* **IPv6 토글 적응형 폴링, 어댑터 ID 엄격 매칭 및 Toast/UpdateModal UI 교정 (`useSystemConfig.ts`, `Toast.tsx`, `UpdateModal.tsx`, `App.tsx`, `AdapterItem.tsx`, `Header.tsx`)**:
+  - `toggleAdapterIpv6`가 400ms 고정 대기 후 `get_adapters()`를 1회 조회할 때 레지스트리 반영 지연으로 토글 상태가 잠시 되돌아가 보이던 깜빡임을 해소하기 위해 `Tcpip6\Linkage\Bind` 반영 확인 적응형 폴링(최대 5회×300ms)을 추가했습니다.
+  - `toggleAdapterEnabled` 및 `toggleAdapterIpv6`의 낙관적 상태 갱신·롤백 매칭을 `(a.id === adapterId || a.name === ...)`에서 `a.id === adapterId` 단일 일치로 엄격화했습니다.
+  - `Toast.tsx`와 `useSystemConfig.ts`에 `'info'` 토스트 타입(`bg-sky-600` + `Info` 아이콘)을 정식 추가하고, `UpdateModal.tsx`가 GitHub 연결 실패(`statusKey === 'connect_failed'`) 시 녹색 완료 체크(`CheckCircle`) 대신 주황색 경고 배너(`AlertTriangle`)를 표시하도록 수정했습니다.
+  - `AdapterItem.tsx` 및 `Header.tsx`에 `gap-2`·`min-w-0`·`shrink-0`·`whitespace-nowrap` 레이아웃 가드를 보강해 `650px` 창 폭에서 4개 국어 버튼 줄바꿈 깨짐을 방지하고, 4개 국어(`ko/en/ja/zh`) 번역 키 232종 100% 대칭 무결성을 검증했습니다.
+* **버전 삼중 동기화 (`v1.16.1`) 및 `/docs` 전수 갱신**:
+  - Semantic Versioning **PATCH** 승급(`1.16.0` ➔ `1.16.1`)을 적용해 10지점 버전 락스텝, 다국어 README 4종, `ROADMAP-039` 및 `/docs/` 기술 문서를 최신 상태로 동기화했습니다.
+
+---
+
+## [v1.16.0] - 2026-11-30
+
+### 1. 어댑터별 'IPv6 사용/해제' 원클릭 토글 기능 탑재 (`windows_native.rs`, `useSystemConfig.ts`, `AdapterItem.tsx`, `App.tsx`, `translations.ts`)
+* **Win32 네이티브 + PowerShell 이중 IPv6(`ms_tcpip6`) 바인딩 상태 탐지 (`src-tauri/src/windows_native.rs`, `src/hooks/useSystemConfig.ts`)**:
+  - Rust 1차 Win32 네이티브 조회에서 `HKLM\SYSTEM\CurrentControlSet\Services\Tcpip6\Linkage\Bind` 다중 문자열 레지스트리 및 `IP_ADAPTER_IPV6_ENABLED`(`0x0100`) 플래그를 검사해 활성/비활성 어댑터별 IPv6 바인딩 상태(`ipv6Enabled`)를 즉시 판별합니다.
+  - PowerShell 2차 이중 보강 조회에서 `Get-NetAdapterBinding -ComponentID 'ms_tcpip6' -IncludeHidden:$false` 결과를 병합해 연결 해제 또는 비활성화된 랜카드의 실제 NDIS IPv6 바인딩 여부도 정확히 동기화합니다.
+* **어댑터 카드 원클릭 'IPv6 사용/해제' 스위치 & UAC 안전 실행 (`src/components/AdapterItem.tsx`, `src/hooks/useSystemConfig.ts`, `src/App.tsx`)**:
+  - 각 어댑터 카드 헤더 바로 아래(자동/수동 모드 공통)에 `650x920` 규격에 맞춘 슬림 토글 스트립(`role="switch"`, 상태 배지 + 슬라이딩 스위치)을 추가해 확인 모달 없이 한 번의 클릭으로 즉시 `ms_tcpip6` 프로토콜을 켜거나 끌 수 있습니다.
+  - 클릭 시 `Enable-NetAdapterBinding` / `Disable-NetAdapterBinding -ComponentID ms_tcpip6 -Confirm:$false -ErrorAction Stop`을(비관리자 환경에서는 자동 UAC 승급 포함) 실행하고, 낙관적 UI 반영 및 실패 시 기존 미저장 편집(`dirtyAdapterIdsRef`) 보존 롤백, 4개 국어(`ko/en/ja/zh`) UI·토스트·스크립트 주석을 제공합니다.
+* **버전 삼중 동기화 (`v1.16.0`)**: 신규 제어 모듈 추가에 따라 Semantic Versioning **MINOR** 승급(`1.15.2` ➔ `1.16.0`)을 적용하고 10지점 버전 락스텝, `ROADMAP-038`, 다국어 README 및 기술 문서를 `v1.16.0` 기준으로 동기화했습니다.
+
+---
+
+## [v1.15.2] - 2026-11-30
+
+### 1. 단일 랜카드 '사용 안 함' 시 다른 물리/가상 랜카드까지 비활성화로 오표시되던 결함 수정 (`windows_native.rs`, `useSystemConfig.ts`)
+* **Win32 `GetAdaptersAddresses` 비활성화 판정 기준 교정 (`src-tauri/src/windows_native.rs`)**:
+  - 기존 코드가 `Flags & 0x20`(`IP_ADAPTER_IPV6_OTHER_STATEFUL_CONFIG`)을 `IP_ADAPTER_IPV4_ENABLED`(`0x80`)로 잘못 참조하여, 케이블 미연결 또는 유휴 상태(`OperStatus == 2`)의 다른 물리/가상 어댑터까지 일괄 `Disabled`로 판정하던 원인을 제거했습니다.
+  - SetupAPI/CfgMgr32 `CM_Get_DevNode_Status`로 실제 장치 관리자 비활성(`CM_PROB_DISABLED = 22`) GUID/이름 집합만 추출하여 대조함으로써, 비활성화하지 않은 다른 물리/가상 어댑터는 정확히 `Connected` 또는 `Disconnected`(사용 가능)로 유지됩니다.
+* **PowerShell/WMI 2차 조회 캐스팅 오류 제거 및 교차 매칭 방지 (`src/hooks/useSystemConfig.ts`)**:
+  - `Get-NetAdapter` 스크립트에서 문자열 속성(`$_.Status`, `$_.AdminStatus`)에 잘못 적용되던 `[int]` 강제 캐스팅을 제거해 `$net` 파싱 누락을 방지했습니다.
+  - `findMatchingDual`이 Hyper-V `vEthernet` 등 물리 NIC와 MAC 주소를 공유하는 가상 어댑터를 GUID/이름 충돌 없이 정확히 구분하도록 수정하고, 2차 조회(`Get-NetAdapter` + `Win32_NetworkAdapter`)의 활성/비활성 판정 결과를 우선 반영해 오탐된 `Disabled` 상태가 고착되지 않도록 교정했습니다.
+* **버전 삼중 동기화 (`v1.15.2`)**: 10지점 버전 락스텝, `ROADMAP-037`, 다국어 README 및 기술 문서를 `v1.15.2` 기준으로 동기화했습니다.
+
+---
+
 ## [v1.15.1] - 2026-11-30
 
 ### 1. 비활성화('사용 안 함') 상태 랜카드 Win32/WMI 이중 탐지 및 저장 IP·DNS 미리보기 복구 (`windows_native.rs`, `useSystemConfig.ts`, `AdapterItem.tsx`)

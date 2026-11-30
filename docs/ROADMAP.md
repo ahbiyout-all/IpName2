@@ -399,3 +399,38 @@ This document tracks high-priority features, reliability fixes, and architecture
   4. Synchronize Triple Lockstep version `1.15.1` across all 10 targets, multilingual READMEs, and documentation.
 - **Validation**: Triple Lockstep version `1.15.1` synchronized across all 10 targets; 6-stage `verify-core-files.cjs` (53 core files), `compile_applet`, and `lint_applet` verified.
 
+#### [ROADMAP-037] Per-Adapter Disabled State Isolation Across Physical & Virtual NICs (v1.15.2)
+- **Priority**: P1
+- **Status**: VERIFIED
+- **Target Files**: `src-tauri/src/windows_native.rs`, `src/hooks/useSystemConfig.ts`, `docs/*`, `README*.md`
+- **Description**: Fix a bug where disabling one physical NIC caused other unplugged physical NICs and virtual NICs to falsely display as Disabled (`사용 안 함`).
+- **Acceptance Criteria**:
+  1. Replace the mistaken `Flags & 0x20` (`IP_ADAPTER_IPV6_OTHER_STATEFUL_CONFIG`) check in `get_adapters_native` with authoritative `CM_PROB_DISABLED (22)` GUID/name membership from SetupAPI/CfgMgr32 so disconnected enabled adapters stay `Disconnected` (`isEnabled: true`).
+  2. Remove invalid `[int]$_.Status` / `[int]$_.AdminStatus` casts in Phase 2 PowerShell `psDualScript`, prevent cross-adapter MAC collisions in `findMatchingDual` when adapters share a hardware MAC (e.g., Hyper-V `vEthernet`), and let Phase 2 authoritative status override stale `Disabled` flags.
+  3. Synchronize Triple Lockstep version `1.15.2` across all 10 targets, multilingual READMEs, and documentation.
+- **Validation**: Triple Lockstep version `1.15.2` synchronized across all 10 targets; 6-stage `verify-core-files.cjs` (53 core files), `compile_applet`, and `lint_applet` verified.
+
+#### [ROADMAP-038] Per-Adapter One-Click IPv6 (`ms_tcpip6`) Toggle & Dual Binding Detection (v1.16.0)
+- **Priority**: P1
+- **Status**: VERIFIED
+- **Target Files**: `src-tauri/src/windows_native.rs`, `src/types.ts`, `src/hooks/useSystemConfig.ts`, `src/components/AdapterItem.tsx`, `src/App.tsx`, `src/i18n/translations.ts`, `docs/*`, `README*.md`
+- **Description**: Add a per-adapter one-click IPv6 (`ms_tcpip6`) enable/disable toggle switch directly inside each adapter card without inflating the `650x920` IPv4-focused interface, backed by dual Win32 + PowerShell binding detection.
+- **Acceptance Criteria**:
+  1. Detect per-adapter `ipv6Enabled` state in Phase 1 Win32 native (`HKLM\SYSTEM\CurrentControlSet\Services\Tcpip6\Linkage\Bind` + `IP_ADAPTER_IPV6_ENABLED`) and merge authoritative Phase 2 `Get-NetAdapterBinding -ComponentID 'ms_tcpip6'` state across active and disabled adapters.
+  2. Implement `toggleAdapterIpv6(adapterId)` in `useSystemConfig.ts` with `isSavingRef` guard, optimistic UI update + error rollback preserving dirty edits, automatic UAC elevation via `Enable-NetAdapterBinding` / `Disable-NetAdapterBinding`, and 4-language (`ko/en/ja/zh`) UI/toast/script comments.
+  3. Render an accessible `role="switch"` toggle strip below the adapter header in `AdapterItem.tsx` (available in both Auto and Manual modes) and synchronize MINOR version `1.16.0` across all 10 targets and documentation.
+- **Validation**: Triple Lockstep version `1.16.0` synchronized across all 10 targets; 6-stage `verify-core-files.cjs` (53 core files), `compile_applet`, and `lint_applet` verified.
+
+#### [ROADMAP-039] Round 9 Self-Reflection & Deep Audit: Updater Cancellation/Pipe Safety, Win32 GUID Isolation & UI/Hook Parity (v1.16.1)
+- **Priority**: P1
+- **Status**: VERIFIED
+- **Target Files**: `src-tauri/src/{updater,windows_native}.rs`, `src/hooks/{useSystemConfig,useGitHubUpdate}.ts`, `src/components/{UpdateModal,Toast,AdapterItem,Header}.tsx`, `src/App.tsx`, `docs/*`, `README*.md`
+- **Description**: Conduct a comprehensive Round 9 Self-Reflection & Deep Audit resolving updater download cancellation hang/stderr pipe deadlock/hardcoded UA, cancel-then-retry race condition, Win32 GUID-first disabled isolation & disconnected static Tcpip fallback, `toggleAdapterIpv6` adaptive polling & strict `adapterId` matching, `'info'` toast & `connect_failed` amber warning UI, `650px` responsive no-wrap layout guards, and full `/docs` synchronization.
+- **Acceptance Criteria**:
+  1. Add non-blocking `UPDATE_CANCELLED` `taskkill` watchdog, background `stderr` draining thread, and dynamic `CARGO_PKG_VERSION` User-Agent in `updater.rs`, plus `updateGenRef`/`activeUpdatePromiseRef` serialization in `useGitHubUpdate.ts`.
+  2. Enforce GUID-authoritative `is_cm_disabled`/merge deduplication with normalized GUID sets and extend saved Tcpip registry lookup (`(!is_enabled || !is_dhcp)`) to unplugged static NICs in `windows_native.rs`.
+  3. Add adaptive `Tcpip6\Linkage\Bind` polling to `toggleAdapterIpv6`, tighten `toggleAdapterEnabled`/`toggleAdapterIpv6` state updates to strict `a.id === adapterId`, support `'info'` toast styling in `Toast.tsx`, render `AlertTriangle` warning banner on `connect_failed` in `UpdateModal.tsx`, and harden `650px` `AdapterItem`/`Header` no-wrap guards.
+  4. Verify 232-key 4-language (`ko/en/ja/zh`) parity and synchronize PATCH version `1.16.1` across all 10 lockstep targets, multilingual READMEs, and `/docs/*`.
+- **Validation**: Triple Lockstep version `1.16.1` synchronized across all 10 targets; 6-stage `verify-core-files.cjs` (53 core files), `compile_applet`, and `lint_applet` verified.
+
+

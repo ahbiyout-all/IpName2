@@ -4,7 +4,7 @@ import { useLanguage } from '../contexts/LanguageContext';
 import { isTauriEnv } from '../lib/powershell';
 import type { InstallEnvironmentInfo, SelfUpdateStage, UpdateProgressEvent } from '../types';
 
-export const CURRENT_VERSION = '1.15.1';
+export const CURRENT_VERSION = '1.16.1';
 export const GITHUB_OWNER = 'ahbiyout-all';
 export const GITHUB_REPO = 'IpName2';
 export const GITHUB_REPO_URL = `https://github.com/${GITHUB_OWNER}/${GITHUB_REPO}`;
@@ -39,7 +39,7 @@ export interface GitHubReleaseInfo {
   publishedAtIso?: string;
 }
 
-type UpdateStatusKey = 'no_releases' | 'up_to_date' | 'connect_failed' | null;
+export type UpdateStatusKey = 'no_releases' | 'up_to_date' | 'connect_failed' | null;
 
 // Compare semantic version numbers (e.g. "1.10.0" vs "1.9.0")
 export function isNewerVersion(remoteVer: string, currentVer: string): boolean {
@@ -94,6 +94,8 @@ export function useGitHubUpdate(
 
   const isMountedRef = useRef(true);
   const checkGenRef = useRef(0);
+  const updateGenRef = useRef(0);
+  const activeUpdatePromiseRef = useRef<Promise<void> | null>(null);
   const activeControllerRef = useRef<AbortController | null>(null);
   const isUpdatingRef = useRef(false);
   const updateStageRef = useRef<SelfUpdateStage>('idle');
@@ -219,54 +221,75 @@ export function useGitHubUpdate(
       return;
     }
 
+    const myGen = ++updateGenRef.current;
     isUpdatingRef.current = true;
     setUpdateStage('downloading');
     setDownloadProgress({ downloadedBytes: 0, totalBytes: 0, percent: 0 });
 
-    let unlisten: (() => void) | null = null;
-    try {
-      const [{ invoke }, { listen }] = await Promise.all([
-        import('@tauri-apps/api/core'),
-        import('@tauri-apps/api/event')
-      ]);
+    const runUpdate = (async () => {
+      let unlisten: (() => void) | null = null;
+      try {
+        if (activeUpdatePromiseRef.current) {
+          await activeUpdatePromiseRef.current.catch(() => {});
+        }
+        if (!isMountedRef.current || updateGenRef.current !== myGen) return;
 
-      unlisten = await listen<UpdateProgressEvent>('self-update-progress', (event) => {
-        if (!isMountedRef.current) return;
-        const p = event.payload;
-        setDownloadProgress({
-          downloadedBytes: p.downloadedBytes,
-          totalBytes: p.totalBytes,
-          percent: p.percent
+        const [{ invoke }, { listen }] = await Promise.all([
+          import('@tauri-apps/api/core'),
+          import('@tauri-apps/api/event')
+        ]);
+
+        unlisten = await listen<UpdateProgressEvent>('self-update-progress', (event) => {
+          if (!isMountedRef.current || updateGenRef.current !== myGen) return;
+          const p = event.payload;
+          setDownloadProgress({
+            downloadedBytes: p.downloadedBytes,
+            totalBytes: p.totalBytes,
+            percent: p.percent
+          });
+          if (p.stage === 'downloading') setUpdateStage('downloading');
+          else if (p.stage === 'verifying') setUpdateStage('verifying');
+          else if (p.stage === 'installing') setUpdateStage('installing');
+          else if (p.stage === 'relaunching') setUpdateStage('relaunching');
         });
-        if (p.stage === 'downloading') setUpdateStage('downloading');
-        else if (p.stage === 'verifying') setUpdateStage('verifying');
-        else if (p.stage === 'installing') setUpdateStage('installing');
-        else if (p.stage === 'relaunching') setUpdateStage('relaunching');
-      });
 
-      safeStorage.setItem(LAST_SELF_UPDATED_VER_KEY, rawRelease.version);
-      safeStorage.setItem(LAST_SELF_UPDATED_AT_KEY, String(Date.now()));
+        if (!isMountedRef.current || updateGenRef.current !== myGen) return;
 
-      await invoke('perform_self_update', {
-        downloadUrl: targetAsset.url,
-        targetVersion: rawRelease.version,
-        assetKind: targetAsset.kind
-      });
-    } catch (err: any) {
-      if (!isMountedRef.current) return;
-      const errMsg = typeof err === 'string' ? err : err?.message || String(err);
-      if (errMsg === 'UPDATE_CANCELLED') {
-        setUpdateStage('idle');
-        setUpdateError(null);
-      } else {
-        setUpdateStage('error');
-        setUpdateError(errMsg || t('updateStageError'));
+        safeStorage.setItem(LAST_SELF_UPDATED_VER_KEY, rawRelease.version);
+        safeStorage.setItem(LAST_SELF_UPDATED_AT_KEY, String(Date.now()));
+
+        await invoke('perform_self_update', {
+          downloadUrl: targetAsset.url,
+          targetVersion: rawRelease.version,
+          assetKind: targetAsset.kind
+        });
+      } catch (err: any) {
+        if (!isMountedRef.current || updateGenRef.current !== myGen) return;
+        const errMsg = typeof err === 'string' ? err : err?.message || String(err);
+        if (errMsg === 'UPDATE_CANCELLED') {
+          setUpdateStage('idle');
+          setUpdateError(null);
+        } else {
+          setUpdateStage('error');
+          setUpdateError(errMsg || t('updateStageError'));
+        }
+      } finally {
+        if (unlisten) {
+          unlisten();
+        }
+        if (updateGenRef.current === myGen) {
+          isUpdatingRef.current = false;
+        }
       }
+    })();
+
+    activeUpdatePromiseRef.current = runUpdate;
+    try {
+      await runUpdate;
     } finally {
-      if (unlisten) {
-        unlisten();
+      if (activeUpdatePromiseRef.current === runUpdate) {
+        activeUpdatePromiseRef.current = null;
       }
-      isUpdatingRef.current = false;
     }
   }, [rawRelease, installEnv, resolveBestTargetAsset, t]);
 
@@ -278,16 +301,18 @@ export function useGitHubUpdate(
   }, []);
 
   const cancelSelfUpdate = useCallback(async () => {
+    updateGenRef.current += 1;
     setCountdownSeconds(null);
-    if (isUpdatingRef.current && isTauriEnv()) {
+    const wasUpdating = isUpdatingRef.current;
+    isUpdatingRef.current = false;
+    setUpdateStage('idle');
+    setUpdateError(null);
+    if (wasUpdating && isTauriEnv()) {
       try {
         const { invoke } = await import('@tauri-apps/api/core');
         await invoke('cancel_self_update');
       } catch {}
     }
-    isUpdatingRef.current = false;
-    setUpdateStage('idle');
-    setUpdateError(null);
     onNotifyRef.current?.(t('selfUpdateCancelledToast'), 'info');
   }, [t]);
 
@@ -508,6 +533,7 @@ export function useGitHubUpdate(
     checkUpdate,
     dismissUpdate,
     lastCheckedTime,
+    statusKey,
     statusMessage,
     repoUrl: GITHUB_REPO_URL,
     installEnv,

@@ -357,7 +357,8 @@ $handler = New-Object System.Net.Http.HttpClientHandler
 $handler.AllowAutoRedirect = $true
 $client = New-Object System.Net.Http.HttpClient($handler)
 $client.Timeout = [TimeSpan]::FromMinutes(10)
-$client.DefaultRequestHeaders.UserAgent.ParseAdd('IpName2-AutoUpdater/1.14')
+$ua = if ($env:IPNAME_UA) { $env:IPNAME_UA } else { 'IpName2-AutoUpdater/1.0' }
+$client.DefaultRequestHeaders.UserAgent.ParseAdd($ua)
 $response = $null
 $stream = $null
 $fs = $null
@@ -410,6 +411,7 @@ try {
         ])
         .env("IPNAME_DL_URL", download_url)
         .env("IPNAME_DL_DEST", part_path.to_string_lossy().as_ref())
+        .env("IPNAME_UA", concat!("IpName2-AutoUpdater/", env!("CARGO_PKG_VERSION")))
         .stdout(Stdio::piped())
         .stderr(Stdio::piped())
         .creation_flags(CREATE_NO_WINDOW)
@@ -419,6 +421,34 @@ try {
             format!("Failed to start update downloader: {}", e)
         })?;
 
+    // Drain stderr concurrently on a background thread to prevent pipe buffer deadlocks.
+    let stderr_handle = child.stderr.take().map(|mut err_pipe| {
+        std::thread::spawn(move || {
+            let mut buf = Vec::new();
+            let _ = err_pipe.read_to_end(&mut buf);
+            String::from_utf8_lossy(&buf).trim().to_string()
+        })
+    });
+
+    // Spawn a lightweight cancellation watchdog so stalled HTTP headers/reads abort promptly when cancelled.
+    let dl_finished = std::sync::Arc::new(AtomicBool::new(false));
+    let dl_finished_wd = dl_finished.clone();
+    let child_pid = child.id();
+    let watchdog = std::thread::spawn(move || {
+        while !dl_finished_wd.load(Ordering::SeqCst) {
+            if UPDATE_CANCELLED.load(Ordering::SeqCst) {
+                let mut tk = Command::new("taskkill");
+                tk.args(["/F", "/T", "/PID", &child_pid.to_string()])
+                    .stdout(Stdio::null())
+                    .stderr(Stdio::null())
+                    .creation_flags(CREATE_NO_WINDOW);
+                let _ = tk.status();
+                break;
+            }
+            std::thread::sleep(std::time::Duration::from_millis(120));
+        }
+    });
+
     let mut last_downloaded: u64 = 0;
     let mut last_total: u64 = 0;
 
@@ -426,8 +456,13 @@ try {
         let reader = BufReader::new(stdout);
         for line_res in reader.lines() {
             if UPDATE_CANCELLED.load(Ordering::SeqCst) {
+                dl_finished.store(true, Ordering::SeqCst);
                 let _ = child.kill();
                 let _ = child.wait();
+                let _ = watchdog.join();
+                if let Some(h) = stderr_handle {
+                    let _ = h.join();
+                }
                 let _ = fs::remove_dir_all(&stage_dir);
                 emit_progress(app, "cancelled", last_downloaded, last_total, 0, "Update cancelled by user.");
                 return Err("UPDATE_CANCELLED".to_string());
@@ -452,23 +487,35 @@ try {
         }
     }
 
+    dl_finished.store(true, Ordering::SeqCst);
+    let _ = watchdog.join();
+
     if UPDATE_CANCELLED.load(Ordering::SeqCst) {
         let _ = child.kill();
         let _ = child.wait();
+        if let Some(h) = stderr_handle {
+            let _ = h.join();
+        }
         let _ = fs::remove_dir_all(&stage_dir);
         emit_progress(app, "cancelled", last_downloaded, last_total, 0, "Update cancelled by user.");
         return Err("UPDATE_CANCELLED".to_string());
     }
 
-    let status = child
-        .wait_with_output()
+    let exit_status = child
+        .wait()
         .map_err(|e| {
+            if let Some(h) = stderr_handle {
+                let _ = h.join();
+            }
             let _ = fs::remove_dir_all(&stage_dir);
             format!("Download process wait failed: {}", e)
         })?;
 
-    if !status.status.success() {
-        let err_msg = String::from_utf8_lossy(&status.stderr).trim().to_string();
+    let err_msg = stderr_handle
+        .and_then(|h| h.join().ok())
+        .unwrap_or_default();
+
+    if !exit_status.success() {
         let _ = fs::remove_dir_all(&stage_dir);
         let detail = if err_msg.is_empty() {
             "Failed to download update package from GitHub Releases.".to_string()

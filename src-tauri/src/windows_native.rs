@@ -33,6 +33,7 @@ pub struct NetworkAdapter {
     pub macAddress: String,
     pub isDhcp: bool,
     pub isEnabled: bool,
+    pub ipv6Enabled: bool,
     pub isVirtual: bool,
     pub description: String,
     pub additionalIps: Vec<SecondaryIp>,
@@ -646,6 +647,37 @@ fn format_mac_hex(raw: &str) -> String {
 }
 
 #[cfg(windows)]
+unsafe fn read_ipv6_bound_guids() -> Option<std::collections::HashSet<String>> {
+    use windows_sys::Win32::System::Registry::HKEY_LOCAL_MACHINE;
+    let raw = read_registry_strings(
+        HKEY_LOCAL_MACHINE,
+        "SYSTEM\\CurrentControlSet\\Services\\Tcpip6\\Linkage",
+        "Bind",
+    )?;
+    let mut guids = std::collections::HashSet::new();
+    for entry in raw {
+        let lower = entry.trim().to_lowercase();
+        let norm = if let (Some(s), Some(e)) = (lower.find('{'), lower.find('}')) {
+            if e > s {
+                lower[s + 1..e].trim().to_string()
+            } else {
+                String::new()
+            }
+        } else {
+            lower
+                .trim_start_matches("\\device\\")
+                .trim_matches('{')
+                .trim_matches('}')
+                .to_string()
+        };
+        if !norm.is_empty() {
+            guids.insert(norm);
+        }
+    }
+    Some(guids)
+}
+
+#[cfg(windows)]
 unsafe fn discover_disabled_adapters_win32(
     existing_guids: &std::collections::HashSet<String>,
     existing_names: &std::collections::HashSet<String>,
@@ -662,6 +694,7 @@ unsafe fn discover_disabled_adapters_win32(
 
     let mut seen_guids = existing_guids.clone();
     let mut seen_names = existing_names.clone();
+    let ipv6_bound_opt = read_ipv6_bound_guids();
 
     let mut idx: u32 = 0;
     loop {
@@ -713,6 +746,7 @@ unsafe fn discover_disabled_adapters_win32(
         };
 
         let guid_lower = net_cfg_id.to_lowercase();
+        let guid_norm_clean = guid_lower.trim_matches('{').trim_matches('}').to_string();
         let name_lower = friendly_name.to_lowercase();
         let desc_lower = driver_desc.to_lowercase();
 
@@ -722,7 +756,7 @@ unsafe fn discover_disabled_adapters_win32(
         if component_id.starts_with("ms_") && !is_virtual_signature(&name_lower, &desc_lower, "", false) {
             continue;
         }
-        if seen_guids.contains(&guid_lower) || seen_names.contains(&name_lower) {
+        if (!guid_norm_clean.is_empty() && seen_guids.contains(&guid_norm_clean)) || seen_names.contains(&name_lower) {
             continue;
         }
 
@@ -741,7 +775,14 @@ unsafe fn discover_disabled_adapters_win32(
 
         let saved_cfg = read_saved_tcpip_config(&net_cfg_id);
 
-        seen_guids.insert(guid_lower);
+        let ipv6_enabled = ipv6_bound_opt
+            .as_ref()
+            .map(|set| !guid_norm_clean.is_empty() && set.contains(&guid_norm_clean))
+            .unwrap_or(true);
+
+        if !guid_norm_clean.is_empty() {
+            seen_guids.insert(guid_norm_clean);
+        }
         seen_names.insert(name_lower);
 
         disabled.push(NetworkAdapter {
@@ -757,6 +798,7 @@ unsafe fn discover_disabled_adapters_win32(
             macAddress: mac_address,
             isDhcp: saved_cfg.is_dhcp,
             isEnabled: false,
+            ipv6Enabled: ipv6_enabled,
             isVirtual: is_virtual,
             description: driver_desc,
             additionalIps: saved_cfg.additional_ips,
@@ -774,6 +816,23 @@ pub fn get_adapters_native() -> Result<Vec<NetworkAdapter>, String> {
     use std::ptr;
     
     unsafe {
+        // Authoritative PnP disabled-device list (CM_PROB_DISABLED = 22) via SetupAPI/CfgMgr32.
+        // Using GetAdaptersAddresses Flags bit 0x20 is incorrect (0x20 is IPv6 stateful config,
+        // NOT IPv4 enabled 0x80) and wrongly flags disconnected physical/virtual NICs as Disabled.
+        let empty_set = std::collections::HashSet::new();
+        let all_cm_disabled = discover_disabled_adapters_win32(&empty_set, &empty_set);
+        let cm_disabled_guids: std::collections::HashSet<String> = all_cm_disabled
+            .iter()
+            .map(|a| a.id.trim().trim_matches('{').trim_matches('}').to_lowercase())
+            .filter(|g| !g.is_empty())
+            .collect();
+        let cm_disabled_names: std::collections::HashSet<String> = all_cm_disabled
+            .iter()
+            .map(|a| a.name.trim().to_lowercase())
+            .filter(|n| !n.is_empty())
+            .collect();
+        let ipv6_bound_opt = read_ipv6_bound_guids();
+
         let mut size: u32 = 32768;
         let mut buf = vec![0u8; size as usize];
         // GAA_FLAG_INCLUDE_GATEWAYS (0x0080) | GAA_FLAG_INCLUDE_ALL_INTERFACES (0x0100)
@@ -894,21 +953,21 @@ pub fn get_adapters_native() -> Result<Vec<NetworkAdapter>, String> {
                 continue;
             }
 
-            // Check if IPv4 is enabled in Flags (bit 5: 0x20 is IP_ADAPTER_IPV4_ENABLED)
-            let is_ipv4_active = (addr.Anonymous2.Flags & 0x20) != 0;
-            
-            let (is_enabled, status) = if addr.OperStatus == 1 {
+            let id_norm = id.trim().trim_matches('{').trim_matches('}').to_lowercase();
+            let is_cm_disabled = if !id_norm.is_empty() {
+                cm_disabled_guids.contains(&id_norm)
+            } else {
+                !name_lower.is_empty() && cm_disabled_names.contains(&name_lower)
+            };
+
+            let (is_enabled, status) = if is_cm_disabled {
+                (false, "Disabled".to_string())
+            } else if addr.OperStatus == 1 {
                 // IfOperStatusUp (1)
                 (true, "Connected".to_string())
-            } else if addr.OperStatus == 2 {
-                // IfOperStatusDown (2)
-                if is_ipv4_active {
-                    (true, "Disconnected".to_string())
-                } else {
-                    (false, "Disabled".to_string())
-                }
             } else {
-                (is_ipv4_active, if is_ipv4_active { "Disconnected".to_string() } else { "Disabled".to_string() })
+                // IfOperStatusDown (2), Dormant (5), LowerLayerDown (7), etc. — enabled in Windows, media/link disconnected
+                (true, "Disconnected".to_string())
             };
             
             // 5. IP Address and Subnet Mask (Supporting multiple IPs per adapter)
@@ -1026,13 +1085,19 @@ pub fn get_adapters_native() -> Result<Vec<NetworkAdapter>, String> {
                 continue;
             }
 
-            // 9. DHCP status (Dhcpv4Enabled is bit 2 of addr.Anonymous2.Flags)
+            // 9. DHCP status (Dhcpv4Enabled is bit 2) & IPv6 status (Linkage\Bind or Ipv6Enabled bit 8 / 0x0100)
             let mut is_dhcp = (addr.Anonymous2.Flags & 0x04) != 0;
+            let ipv6_enabled = ipv6_bound_opt
+                .as_ref()
+                .map(|set| !id_norm.is_empty() && set.contains(&id_norm))
+                .unwrap_or((addr.Anonymous2.Flags & 0x0100) != 0);
 
             // If disabled (or static with unbound IP while link is down), populate saved Tcpip registry settings
-            if !is_enabled && ip_address.is_empty() && !id.is_empty() {
+            if (!is_enabled || !is_dhcp) && ip_address.is_empty() && !id.is_empty() {
                 let saved_cfg = read_saved_tcpip_config(&id);
-                is_dhcp = saved_cfg.is_dhcp;
+                if !is_enabled {
+                    is_dhcp = saved_cfg.is_dhcp;
+                }
                 if !saved_cfg.ip_address.is_empty() {
                     ip_address = saved_cfg.ip_address;
                     subnet_mask = saved_cfg.subnet_mask;
@@ -1142,6 +1207,7 @@ pub fn get_adapters_native() -> Result<Vec<NetworkAdapter>, String> {
                 macAddress: mac_address,
                 isDhcp: is_dhcp,
                 isEnabled: is_enabled,
+                ipv6Enabled: ipv6_enabled,
                 isVirtual: is_virtual,
                 description: desc,
                 additionalIps: additional_ips,
@@ -1150,19 +1216,29 @@ pub fn get_adapters_native() -> Result<Vec<NetworkAdapter>, String> {
             curr = addr.Next;
         }
 
-        // Merge any present disabled adapters (CM_PROB_DISABLED = 22) via SetupAPI/CfgMgr32 + Registry
+        // Merge any present disabled adapters (CM_PROB_DISABLED = 22) not already yielded by GetAdaptersAddresses
         let existing_guids: std::collections::HashSet<String> = adapters
             .iter()
-            .filter(|a| !a.id.is_empty())
-            .map(|a| a.id.to_lowercase())
+            .map(|a| a.id.trim().trim_matches('{').trim_matches('}').to_lowercase())
+            .filter(|g| !g.is_empty())
             .collect();
         let existing_names: std::collections::HashSet<String> = adapters
             .iter()
-            .filter(|a| !a.name.is_empty())
-            .map(|a| a.name.to_lowercase())
+            .map(|a| a.name.trim().to_lowercase())
+            .filter(|n| !n.is_empty())
             .collect();
-        let mut disabled_adapters = discover_disabled_adapters_win32(&existing_guids, &existing_names);
-        adapters.append(&mut disabled_adapters);
+        for dis in all_cm_disabled {
+            let dis_guid = dis.id.trim().trim_matches('{').trim_matches('}').to_lowercase();
+            let dis_name = dis.name.trim().to_lowercase();
+            let already_present = if !dis_guid.is_empty() {
+                existing_guids.contains(&dis_guid)
+            } else {
+                !dis_name.is_empty() && existing_names.contains(&dis_name)
+            };
+            if !already_present {
+                adapters.push(dis);
+            }
+        }
         
         Ok(adapters)
     }
@@ -1200,6 +1276,7 @@ pub fn get_adapters_native() -> Result<Vec<NetworkAdapter>, String> {
             macAddress: "74:D4:35:12:34:56".to_string(),
             isDhcp: false,
             isEnabled: true,
+            ipv6Enabled: true,
             isVirtual: false,
             description: "Realtek Gaming GbE Family Controller".to_string(),
             additionalIps: vec![SecondaryIp {
@@ -1220,6 +1297,7 @@ pub fn get_adapters_native() -> Result<Vec<NetworkAdapter>, String> {
             macAddress: "0A:00:27:00:00:0F".to_string(),
             isDhcp: false,
             isEnabled: true,
+            ipv6Enabled: false,
             isVirtual: true,
             description: "VirtualBox Host-Only Ethernet Adapter".to_string(),
             additionalIps: vec![],
@@ -1237,6 +1315,7 @@ pub fn get_adapters_native() -> Result<Vec<NetworkAdapter>, String> {
             macAddress: "00:15:5D:8A:2B:3C".to_string(),
             isDhcp: true,
             isEnabled: true,
+            ipv6Enabled: true,
             isVirtual: true,
             description: "Hyper-V Virtual Ethernet Adapter".to_string(),
             additionalIps: vec![],

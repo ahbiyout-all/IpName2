@@ -52,19 +52,19 @@ export const Header: React.FC<HeaderProps> = ({ isAdmin, onReboot, onCheckUpdate
         <p className="text-[10px] text-text-muted mt-1 truncate">{t('appDesc')}</p>
       </div>
       
-      <div className="flex items-center gap-1.5">
+      <div className="flex items-center gap-1.5 shrink-0">
         {onCheckUpdate && (
           <button
             type="button"
             onClick={onCheckUpdate}
-            className={`flex items-center gap-1 px-2 py-1 rounded-full text-[10px] font-bold shadow-sm transition-all cursor-pointer ${
+            className={`flex items-center gap-1 px-2 py-1 rounded-full text-[10px] font-bold shadow-sm transition-all cursor-pointer whitespace-nowrap shrink-0 ${
               updateAvailable
                 ? 'bg-primary text-white border border-primary animate-pulse'
                 : 'bg-card border border-border text-text-muted hover:text-primary hover:border-primary/40'
             }`}
             title={t('checkForUpdates')}
           >
-            <Sparkles size={11} className={updateAvailable ? 'text-white' : 'text-primary'} />
+            <Sparkles size={11} className={updateAvailable ? 'text-white shrink-0' : 'text-primary shrink-0'} />
             <span>{updateAvailable ? t('updateAvailableBadge') : t('checkForUpdates')}</span>
           </button>
         )}
@@ -72,21 +72,21 @@ export const Header: React.FC<HeaderProps> = ({ isAdmin, onReboot, onCheckUpdate
         <button
           type="button"
           onClick={onReboot}
-          className="flex items-center gap-1 bg-red-500/10 border border-red-500/20 px-2 py-1 rounded-full shadow-sm text-[10px] font-bold text-red-600 dark:text-red-400 hover:bg-red-500 hover:text-white transition-colors cursor-pointer shrink-0"
+          className="flex items-center gap-1 bg-red-500/10 border border-red-500/20 px-2 py-1 rounded-full shadow-sm text-[10px] font-bold text-red-600 dark:text-red-400 hover:bg-red-500 hover:text-white transition-colors cursor-pointer shrink-0 whitespace-nowrap"
           title={t('rebootSystem')}
         >
-          <Power size={12} />
-          {t('rebootSystem')}
+          <Power size={12} className="shrink-0" />
+          <span>{t('rebootSystem')}</span>
         </button>
 
         <button
           type="button"
           onClick={toggleLanguage}
-          className="flex items-center gap-1 bg-card border border-border px-2 py-1 rounded-full shadow-sm text-[10px] font-bold text-text-muted hover:text-primary transition-colors cursor-pointer"
+          className="flex items-center gap-1 bg-card border border-border px-2 py-1 rounded-full shadow-sm text-[10px] font-bold text-text-muted hover:text-primary transition-colors cursor-pointer shrink-0 whitespace-nowrap"
           title={t('toggleLanguage')}
         >
-          <Globe size={12} />
-          {language.toUpperCase()}
+          <Globe size={12} className="shrink-0" />
+          <span>{language.toUpperCase()}</span>
         </button>
 
         <div className="flex items-center gap-1.5 bg-card border border-border p-1 rounded-full shadow-sm">

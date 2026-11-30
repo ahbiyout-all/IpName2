@@ -422,7 +422,7 @@ try {
         })?;
 
     // Drain stderr concurrently on a background thread to prevent pipe buffer deadlocks.
-    let stderr_handle = child.stderr.take().map(|mut err_pipe| {
+    let mut stderr_handle = child.stderr.take().map(|mut err_pipe| {
         std::thread::spawn(move || {
             let mut buf = Vec::new();
             let _ = err_pipe.read_to_end(&mut buf);
@@ -460,7 +460,7 @@ try {
                 let _ = child.kill();
                 let _ = child.wait();
                 let _ = watchdog.join();
-                if let Some(h) = stderr_handle {
+                if let Some(h) = stderr_handle.take() {
                     let _ = h.join();
                 }
                 let _ = fs::remove_dir_all(&stage_dir);
@@ -493,7 +493,7 @@ try {
     if UPDATE_CANCELLED.load(Ordering::SeqCst) {
         let _ = child.kill();
         let _ = child.wait();
-        if let Some(h) = stderr_handle {
+        if let Some(h) = stderr_handle.take() {
             let _ = h.join();
         }
         let _ = fs::remove_dir_all(&stage_dir);
@@ -501,19 +501,16 @@ try {
         return Err("UPDATE_CANCELLED".to_string());
     }
 
-    let exit_status = child
-        .wait()
-        .map_err(|e| {
-            if let Some(h) = stderr_handle {
-                let _ = h.join();
-            }
-            let _ = fs::remove_dir_all(&stage_dir);
-            format!("Download process wait failed: {}", e)
-        })?;
-
+    let wait_res = child.wait();
     let err_msg = stderr_handle
+        .take()
         .and_then(|h| h.join().ok())
         .unwrap_or_default();
+
+    let exit_status = wait_res.map_err(|e| {
+        let _ = fs::remove_dir_all(&stage_dir);
+        format!("Download process wait failed: {}", e)
+    })?;
 
     if !exit_status.success() {
         let _ = fs::remove_dir_all(&stage_dir);

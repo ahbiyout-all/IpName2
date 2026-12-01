@@ -72,6 +72,7 @@
   - 비활성화('사용 안 함') 상태 랜카드 Win32 SetupAPI/CfgMgr32 + WMI/PowerShell + Tcpip 레지스트리 이중 탐지, 유령 필터 예외 보호 및 저장 고정 IP·DNS 읽기 전용 미리보기 복구 (v1.15.1)
   - 단일 랜카드 비활성화 시 다른 미연결 물리/가상 랜카드가 `Disabled`로 오표시되던 Win32 `0x20` 플래그 및 PowerShell/MAC 교차 매칭 결함 교정 (v1.15.2)
   - 9차 자아성찰 및 심층 감사(업데이터 취소 워치독·병렬 `stderr` 드레인·동적 UA 및 취소 직후 재시도 경합 차단, Win32 GUID 우선 격리 및 미연결 고정 IP 레지스트리 복원, `toggleAdapterIpv6` 적응형 폴링·엄격 ID 매칭, `info` 토스트·`connect_failed` 경고 배너 및 `650px` 줄바꿈 가드, `/docs` 전체 동기화) (v1.16.1)
+  - 10차 자아성찰 및 심층 감사(업데이터·리얼 IP 훅 Ref 안정화 및 중복 API 재요청 차단, `updater.rs` URL 호스트·사전 취소·번들 교체 검증, 미연결 고정 IP 게이트웨이/DNS 보완·`{GUID}` 정규화, C99 `IpName_CheckTcpPort` `SO_ERROR` 검증 및 `build.rs` `static_vc_runtime(true)` 정렬, `/docs` 전체 동기화) (v1.16.2)
   - 배치 스크립트 특수문자(`&`) 구문 오류 방지 및 CMD 중첩 괄호 파싱 결함 해결
 
 ---

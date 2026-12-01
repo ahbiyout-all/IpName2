@@ -4,7 +4,7 @@ import { useLanguage } from '../contexts/LanguageContext';
 import { isTauriEnv } from '../lib/powershell';
 import type { InstallEnvironmentInfo, SelfUpdateStage, UpdateProgressEvent } from '../types';
 
-export const CURRENT_VERSION = '1.16.1';
+export const CURRENT_VERSION = '1.16.2';
 export const GITHUB_OWNER = 'ahbiyout-all';
 export const GITHUB_REPO = 'IpName2';
 export const GITHUB_REPO_URL = `https://github.com/${GITHUB_OWNER}/${GITHUB_REPO}`;
@@ -103,12 +103,23 @@ export function useGitHubUpdate(
   onNotifyRef.current = onNotify;
   updateStageRef.current = updateStage;
 
+  const languageRef = useRef(language);
+  languageRef.current = language;
+  const autoSelfUpdateRef = useRef(autoSelfUpdate);
+  autoSelfUpdateRef.current = autoSelfUpdate;
+  const installEnvRef = useRef(installEnv);
+  installEnvRef.current = installEnv;
+  const startupCheckDoneRef = useRef(false);
+  const mockTimersRef = useRef<number[]>([]);
+
   useEffect(() => {
     isMountedRef.current = true;
     return () => {
       isMountedRef.current = false;
       activeControllerRef.current?.abort();
       activeControllerRef.current = null;
+      mockTimersRef.current.forEach((id) => window.clearTimeout(id));
+      mockTimersRef.current = [];
     };
   }, []);
 
@@ -201,17 +212,19 @@ export function useGitHubUpdate(
       isUpdatingRef.current = true;
       setUpdateStage('downloading');
       setDownloadProgress({ downloadedBytes: 4200000, totalBytes: 15200000, percent: 35 });
-      setTimeout(() => {
+      const t1 = window.setTimeout(() => {
         if (!isMountedRef.current || !isUpdatingRef.current) return;
         setDownloadProgress({ downloadedBytes: 15200000, totalBytes: 15200000, percent: 100 });
         setUpdateStage('verifying');
-        setTimeout(() => {
+        const t2 = window.setTimeout(() => {
           if (!isMountedRef.current || !isUpdatingRef.current) return;
           isUpdatingRef.current = false;
           setUpdateStage('idle');
           onNotifyRef.current?.(t('selfUpdateWebPreviewNotice'), 'info');
         }, 700);
+        mockTimersRef.current.push(t2);
       }, 650);
+      mockTimersRef.current.push(t1);
       return;
     }
 
@@ -303,6 +316,8 @@ export function useGitHubUpdate(
   const cancelSelfUpdate = useCallback(async () => {
     updateGenRef.current += 1;
     setCountdownSeconds(null);
+    mockTimersRef.current.forEach((id) => window.clearTimeout(id));
+    mockTimersRef.current = [];
     const wasUpdating = isUpdatingRef.current;
     isUpdatingRef.current = false;
     setUpdateStage('idle');
@@ -402,7 +417,8 @@ export function useGitHubUpdate(
       };
 
       setRawRelease(releaseInfo);
-      const checkedLocale = language === 'ko' ? 'ko-KR' : language === 'ja' ? 'ja-JP' : language === 'zh' ? 'zh-CN' : 'en-US';
+      const currentLang = languageRef.current;
+      const checkedLocale = currentLang === 'ko' ? 'ko-KR' : currentLang === 'ja' ? 'ja-JP' : currentLang === 'zh' ? 'zh-CN' : 'en-US';
       setLastCheckedTime(new Date().toLocaleTimeString(checkedLocale));
 
       const hasNewVersion = isNewerVersion(remoteVersion, CURRENT_VERSION);
@@ -417,13 +433,13 @@ export function useGitHubUpdate(
 
         // Auto-recognize and trigger 5s self-replacement countdown on real Windows release runtime
         if (
-          autoSelfUpdate &&
+          autoSelfUpdateRef.current &&
           !isSkipped &&
           !wasRecentlySelfUpdated(remoteVersion) &&
           !isUpdatingRef.current &&
           isTauriEnv()
         ) {
-          let currentEnv = installEnv;
+          let currentEnv = installEnvRef.current;
           if (!currentEnv) {
             try {
               const { invoke } = await import('@tauri-apps/api/core');
@@ -459,7 +475,7 @@ export function useGitHubUpdate(
         setIsChecking(false);
       }
     }
-  }, [language, autoSelfUpdate, installEnv, resolveBestTargetAsset]);
+  }, [resolveBestTargetAsset]);
 
   const dismissUpdate = useCallback((skipCurrent = false) => {
     if (
@@ -479,10 +495,12 @@ export function useGitHubUpdate(
     }
   }, [rawRelease]);
 
-  // Initial background check deferred until after first paint and Win32 startup
+  // Initial background check deferred until after first paint and Win32 startup (runs once per mount)
   useEffect(() => {
+    if (startupCheckDoneRef.current) return;
     let idleHandle: number | null = null;
     const timer = setTimeout(() => {
+      startupCheckDoneRef.current = true;
       const win = window as Window & {
         requestIdleCallback?: (cb: () => void, opts?: { timeout: number }) => number;
         cancelIdleCallback?: (id: number) => void;

@@ -55,6 +55,12 @@ fn emit_progress(
 
 fn validate_github_release_url(url: &str) -> Result<(), String> {
     let trimmed = url.trim();
+    if trimmed
+        .chars()
+        .any(|c| c.is_whitespace() || c.is_control() || c == '\\')
+    {
+        return Err("Invalid characters in release URL.".to_string());
+    }
     if !trimmed.starts_with("https://") {
         return Err("Only HTTPS release URLs are permitted.".to_string());
     }
@@ -64,6 +70,9 @@ fn validate_github_release_url(url: &str) -> Result<(), String> {
         None => return Err("Invalid release URL path.".to_string()),
     };
     let host_lower = host.to_ascii_lowercase();
+    if host_lower.is_empty() || host_lower.contains('@') || host_lower.contains(':') {
+        return Err(format!("Untrusted update host rejected: {}", host));
+    }
     let allowed_host = match host_lower.as_str() {
         "github.com" => {
             path.to_ascii_lowercase().starts_with("/ahbiyout-all/ipname2/")
@@ -332,6 +341,12 @@ fn perform_self_update_blocking(
     }
     fs::create_dir_all(&stage_dir)
         .map_err(|e| format!("Failed to create staging directory: {}", e))?;
+
+    if UPDATE_CANCELLED.load(Ordering::SeqCst) {
+        let _ = fs::remove_dir_all(&stage_dir);
+        emit_progress(app, "cancelled", 0, 0, 0, "Update cancelled by user.");
+        return Err("UPDATE_CANCELLED".to_string());
+    }
 
     let staged_filename = match kind_norm {
         "setup" => format!("IpName2_v{}_Setup.exe", clean_ver),
@@ -645,8 +660,12 @@ try {
     if (Test-Path -LiteralPath $extractDir) { Remove-Item -LiteralPath $extractDir -Recurse -Force }
     Expand-Archive -LiteralPath $stagedFile -DestinationPath $extractDir -Force
     $newExe = Get-ChildItem -LiteralPath $extractDir -Filter '*.exe' -File | Select-Object -First 1
-    if ($newExe) {
-      $null = Copy-WithRetry $newExe.FullName $targetExe
+    if (-not $newExe) {
+      throw "Extracted portable archive does not contain an executable."
+    }
+    $exeSwapped = Copy-WithRetry $newExe.FullName $targetExe
+    if (-not $exeSwapped) {
+      throw "Failed to replace target executable cleanly."
     }
     foreach ($extra in @('ipname_core.dll', 'IpName2.ico', 'LICENSE')) {
       $extraSrc = Join-Path $extractDir $extra
@@ -655,7 +674,10 @@ try {
       }
     }
   } else {
-    $null = Copy-WithRetry $stagedFile $targetExe
+    $exeSwapped = Copy-WithRetry $stagedFile $targetExe
+    if (-not $exeSwapped) {
+      throw "Failed to replace target executable cleanly."
+    }
   }
 } finally {
   if ($launchExe -and (Test-Path -LiteralPath $launchExe)) {

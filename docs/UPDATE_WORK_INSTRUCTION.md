@@ -255,9 +255,9 @@ jobs:
 
 ---
 
-## 🛠️ 3. 파일 매니페스트 및 디렉터리 레이아웃 표준 (52 Core Files)
+## 🛠️ 3. 파일 매니페스트 및 디렉터리 레이아웃 표준 (53 Core Files)
 
-다른 프로젝트 구성 시 아래 52개 필수 파일 구조를 정확하게 유지해야 합니다:
+다른 프로젝트 구성 시 아래 53개 필수 파일 구조를 정확하게 유지해야 합니다:
 
 ```
 IpName/
@@ -282,7 +282,7 @@ IpName/
 │   ├── build.bat
 │   └── Makefile
 ├── scripts/github/                      # GitHub 핵심 파일 감사 및 동기화 도구
-│   ├── core-manifest.json               # 52개 필수 빌드 파일 화이트리스트
+│   ├── core-manifest.json               # 53개 필수 빌드 파일 화이트리스트
 │   ├── prepare-github-sync.bat          # 원클릭 감사 및 푸시 연동 스크립트
 │   └── verify-core-files.cjs            # 6단계 보안·버전 감사 및 자동 정화기
 ├── public/favicon.ico                   # 웹/앱 공용 파비콘 아이콘

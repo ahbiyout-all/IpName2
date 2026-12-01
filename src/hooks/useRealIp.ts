@@ -61,6 +61,12 @@ export function useRealIp() {
     return 0;
   })());
 
+  const localeTagRef = useRef(localeTag);
+  localeTagRef.current = localeTag;
+  const tRef = useRef(t);
+  tRef.current = t;
+  const initialFetchDoneRef = useRef(false);
+
   useEffect(() => {
     isMountedRef.current = true;
     return () => {
@@ -159,7 +165,7 @@ export function useRealIp() {
         if (!isTauriEnv()) {
           resolvedIp = '211.234.120.45';
           resolvedIsp = 'KT Corporation';
-          resolvedCountry = t('defaultCountryLabel');
+          resolvedCountry = tRef.current('defaultCountryLabel');
           resolvedCity = 'Seoul';
         }
       }
@@ -171,12 +177,12 @@ export function useRealIp() {
         const updatedInfo: RealIpInfo = {
           ip: resolvedIp,
           ipv4: resolvedIpv4 || resolvedIp,
-          isp: resolvedIsp || t('publicNetworkIsp'),
-          country: resolvedCountry || t('defaultCountryLabel'),
+          isp: resolvedIsp || tRef.current('publicNetworkIsp'),
+          country: resolvedCountry || tRef.current('defaultCountryLabel'),
           city: resolvedCity,
           asn: resolvedAsn,
           status: 'success',
-          lastUpdated: now.toLocaleTimeString(localeTag)
+          lastUpdated: now.toLocaleTimeString(localeTagRef.current)
         };
 
         setData(updatedInfo);
@@ -197,7 +203,7 @@ export function useRealIp() {
         setData(prev => ({
           ...prev,
           status: prev.ip ? 'success' : 'error',
-          errorMessage: t('internetDisconnected')
+          errorMessage: tRef.current('internetDisconnected')
         }));
       }
     } catch {
@@ -205,7 +211,7 @@ export function useRealIp() {
         setData(prev => ({
           ...prev,
           status: prev.ip ? 'success' : 'error',
-          errorMessage: t('internetDisconnected')
+          errorMessage: tRef.current('internetDisconnected')
         }));
       }
     } finally {
@@ -214,15 +220,17 @@ export function useRealIp() {
       }
       isFetchingRef.current = false;
     }
-  }, [localeTag, t]);
+  }, []);
 
   useEffect(() => {
+    if (initialFetchDoneRef.current) return;
     const cacheAgeMs = Date.now() - cacheTimestampRef.current;
     const isFreshCache = cacheTimestampRef.current > 0 && cacheAgeMs < 5 * 60 * 1000;
     const delayMs = isFreshCache ? 2200 : 180;
 
     let idleHandle: number | null = null;
     const timer = setTimeout(() => {
+      initialFetchDoneRef.current = true;
       const win = window as Window & {
         requestIdleCallback?: (cb: () => void, opts?: { timeout: number }) => number;
         cancelIdleCallback?: (id: number) => void;

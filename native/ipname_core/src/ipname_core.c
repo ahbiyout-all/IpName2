@@ -36,7 +36,7 @@
   #include <unistd.h>
 #endif
 
-#define IPNAME_VERSION "1.16.1"
+#define IPNAME_VERSION "1.16.2"
 
 /* Helper: case-insensitive substring search */
 static int str_contains_ci(const char* haystack, const char* needle) {
@@ -583,15 +583,34 @@ IPNAME_API IpNameStatus IPNAME_CALL IpName_CheckTcpPort(
         DWORD elapsed = GetTickCount() - start_tick;
 
         if (sel_res > 0 && FD_ISSET(s, &write_fds) && !FD_ISSET(s, &except_fds)) {
-            out_result->is_open = 1;
-            out_result->latency_ms = elapsed;
-            snprintf(out_result->message, sizeof(out_result->message), "포트 %u 연결 성공 (%lu ms)", port, elapsed);
+            int so_err = 0;
+            int so_len = (int)sizeof(so_err);
+            if (getsockopt(s, SOL_SOCKET, SO_ERROR, (char*)&so_err, &so_len) == 0 && so_err == 0) {
+                out_result->is_open = 1;
+                out_result->latency_ms = elapsed;
+                snprintf(out_result->message, sizeof(out_result->message), "포트 %u 연결 성공 (%lu ms)", port, elapsed);
+                closesocket(s);
+                WSACleanup();
+                return IPNAME_OK;
+            }
+            out_result->is_open = 0;
+            out_result->latency_ms = 0;
+            snprintf(out_result->message, sizeof(out_result->message), "포트 %u 연결 거부 (SO_ERROR: %d)", port, so_err);
             closesocket(s);
             WSACleanup();
-            return IPNAME_OK;
+            return IPNAME_ERR_HOST_UNREACHABLE;
         } else {
             out_result->is_open = 0;
             out_result->latency_ms = 0;
+            if (sel_res > 0 && FD_ISSET(s, &except_fds)) {
+                int so_err = 0;
+                int so_len = (int)sizeof(so_err);
+                getsockopt(s, SOL_SOCKET, SO_ERROR, (char*)&so_err, &so_len);
+                snprintf(out_result->message, sizeof(out_result->message), "포트 %u 연결 거부 (SO_ERROR: %d)", port, so_err);
+                closesocket(s);
+                WSACleanup();
+                return IPNAME_ERR_HOST_UNREACHABLE;
+            }
             snprintf(out_result->message, sizeof(out_result->message), "포트 %u 연결 불가 또는 타임아웃 (%u ms)", port, timeout_ms);
             closesocket(s);
             WSACleanup();

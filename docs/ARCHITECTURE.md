@@ -1,6 +1,6 @@
 # IpName2 시스템 아키텍처 (System Architecture)
 
-본 문서는 **AhBiYout IpName2 v1.16.1**의 프론트엔드, 데스크톱 런타임(Tauri v2), Win32 Native C++ 계층, 순수 창작 DLL(`ipname_core.dll`), 셀프 교체·자동 재실행 업데이터(`updater.rs`), Inno Setup 인스톨러, 포터블 배포 파이프라인, GitHub Releases 실시간 업데이트 및 핵심 파일 관리 파이프라인의 전체 소프트웨어 구조를 기술합니다.
+본 문서는 **AhBiYout IpName2 v1.16.2**의 프론트엔드, 데스크톱 런타임(Tauri v2), Win32 Native C++ 계층, 순수 창작 DLL(`ipname_core.dll`), 셀프 교체·자동 재실행 업데이터(`updater.rs`), Inno Setup 인스톨러, 포터블 배포 파이프라인, GitHub Releases 실시간 업데이트 및 핵심 파일 관리 파이프라인의 전체 소프트웨어 구조를 기술합니다.
 
 ---
 
@@ -69,17 +69,17 @@ IpName2는 **초경량 무설치(Portable)** 실행과 **초고속 오프라인 
 
 ### 2.2. 백엔드 및 Native 계층 (`/src-tauri`)
 * `src-tauri/src/lib.rs`: Tauri IPC 커맨드 라우팅 (`open_network_connections`, `get_system_info`, `get_adapters`, `ping_ipv4`, `calculate_subnet`, `check_ip_conflict`, `check_tcp_port`, `classify_ip`, `updater::*`).
-* `src-tauri/src/updater.rs`: **셀프 교체 및 자동 재실행 업데이터 엔진**. 실행 형태(`installed` vs `portable-bundle` vs `portable-single` vs `dev`) 자동 판별, GitHub HTTPS 호스트 화이트리스트 검증, 실시간 진행률 스트리밍(`self-update-progress`), 즉시 중단 워치독(`taskkill`)·병렬 `stderr` 드레인·동적 버전 User-Agent, `MZ`/`PK` 바이너리 서명 검증, 안전 백업(`.ipname_bak`) 및 분리형 PowerShell 헬퍼(`apply_update.ps1`)를 통한 무중단 셀프 교체·자동 재실행 수행.
-* `src-tauri/src/windows_native.rs`: Windows Win32 API FFI 바인딩. `GetAdaptersAddresses`, `Tcpip6\Linkage\Bind` 레지스트리 및 `SetupDiGetClassDevsW`/`CM_Get_DevNode_Status`(`setupapi`/`cfgmgr32`)·Tcpip 레지스트리를 결합해 활성·비활성(`CM_PROB_DISABLED = 22`) 어댑터, GUID 우선 격리, IPv6 바인딩 상태 및 비활성·미연결 고정 IP의 저장 IP/DNS 구성을 마이크로초 단위로 쿼리 (`#[allow(non_snake_case)]` 적용으로 0 Warnings 달성).
+* `src-tauri/src/updater.rs`: **셀프 교체 및 자동 재실행 업데이터 엔진**. 실행 형태(`installed` vs `portable-bundle` vs `portable-single` vs `dev`) 자동 판별, GitHub HTTPS 호스트(`@`/포트/제어문자 차단 포함) 화이트리스트 검증, 실시간 진행률 스트리밍(`self-update-progress`), 사전·실시간 중단 워치독(`taskkill`)·병렬 `stderr` 드레인·동적 버전 User-Agent, `MZ`/`PK` 바이너리 서명 검증, 안전 백업(`.ipname_bak`)·번들 EXE 선검증 및 분리형 PowerShell 헬퍼(`apply_update.ps1`)를 통한 무중단 셀프 교체·자동 재실행 수행.
+* `src-tauri/src/windows_native.rs`: Windows Win32 API FFI 바인딩. `GetAdaptersAddresses`, `Tcpip6\Linkage\Bind` 레지스트리 및 `SetupDiGetClassDevsW`/`CM_Get_DevNode_Status`(`setupapi`/`cfgmgr32`)·`{GUID}` 정규화 Tcpip 레지스트리를 결합해 활성·비활성(`CM_PROB_DISABLED = 22`) 어댑터, GUID 우선 격리, IPv6 바인딩 상태 및 비활성·미연결 고정 IP의 저장 IP/게이트웨이/DNS 구성을 마이크로초 단위로 쿼리 (`#[allow(non_snake_case)]` 적용으로 0 Warnings 달성).
 * `src-tauri/tauri.conf.json`: 창 크기(650x920, 최소 650x760), 단일 인스턴스 락, NSIS 타깃 번들 설정.
-* `src-tauri/build.rs`: `tauri_build::WindowsAttributes::new().app_manifest(...)`를 통한 UAC `requireAdministrator` 실행 권한 매니페스트 및 Common Controls v6 내장.
+* `src-tauri/build.rs`: `tauri_build::WindowsAttributes::new().static_vc_runtime(true).app_manifest(...)`를 통한 UAC `requireAdministrator` 실행 권한 매니페스트, 정적 VC 런타임 링크 및 Common Controls v6 내장.
 
 ### 2.3. 순수 창작 네이티브 DLL (`/native/ipname_core`)
 * `native/ipname_core/include/ipname_core.h`: 순수 C-ABI 헤더. 결과 코드 열거형, 결과 구조체 및 함수 원형 정의.
 * `native/ipname_core/src/ipname_core.c`: Win32 Native 소스코드.
   - `IpName_CheckIpConflictEx`: Layer-2 ARP `SendARP` 기반 IP 충돌 탐지 및 `own_mac` 하드웨어 화이트리스트 기반 자가 충돌(Self-Conflict) 오탐 원천 차단.
   - `IpName_PingIpv4`: Windows NDIS ICMP Echo 커널 파일 직접 제어 (인프로세스 초고속 Ping).
-  - `IpName_CheckTcpPort`: 넌블로킹 소켓 `select` 기반 포트 응답 시간 계측.
+  - `IpName_CheckTcpPort`: 넌블로킹 소켓 `select` 및 `getsockopt(..., SO_ERROR)` 기반 포트 연결성·응답 시간 정밀 계측.
   - `IpName_CalculateSubnet` / `IpName_ClassifyIp`: 32비트 고속 비트마스크 연산기.
 * `native/ipname_core/build.bat`: MSVC `cl.exe` 및 MinGW `gcc.exe` 감지 기반 순차 컴파일 스크립트.
 
@@ -124,7 +124,7 @@ IpName2는 **초경량 무설치(Portable)** 실행과 **초고속 오프라인 
                                      ▼                                                           ▼
                            [remoteVer > currentVer]                                    [최신 버전 유지 중]
                         UpdateModal 팝업 + 5초 자동 카운트다운                             최신 상태 안내 배너
-                        - 버전 차이(v1.16.1 vs vX.Y.Z)
+                        - 버전 차이(v1.16.2 vs vX.Y.Z)
                         - get_update_environment (설치형/포터블 번들/포터블 단품)
                         - perform_self_update ──► 스트리밍 다운로드 + MZ/PK 검증
                         - apply_update.ps1 ──► 앱 종료(exit 0) ➔ 셀프 교체 ➔ 자동 재실행

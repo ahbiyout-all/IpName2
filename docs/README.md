@@ -1,6 +1,6 @@
 # IpName2 문서 허브 (Documentation Hub)
 
-본 디렉터리(`/docs`)는 **AhBiYout IpName2 (v1.16.1)** 데스크톱 애플리케이션의 개발, 아키텍처, 순수 창작 DLL, 버전 관리, 패치 노트 및 GitHub 배포 파이프라인을 체계적으로 관리하는 공식 문서 모음입니다.
+본 디렉터리(`/docs`)는 **AhBiYout IpName2 (v1.16.2)** 데스크톱 애플리케이션의 개발, 아키텍처, 순수 창작 DLL, 버전 관리, 패치 노트 및 GitHub 배포 파이프라인을 체계적으로 관리하는 공식 문서 모음입니다.
 
 ---
 
@@ -12,10 +12,10 @@
 | **[BLOGGER_POST.md](./BLOGGER_POST.md)** | 구글 블로거 공식 배포 소개 글 | 공식 블로그([AhBiYout Vibe](https://ahbiyoutvibe.blogspot.com/)) 발행용 `[작성 모드 (서식 있는 텍스트)]` 본문 및 `[HTML 편집 모드]` 완성형 소스 코드 |
 | **[UPDATE_WORK_INSTRUCTION.md](./UPDATE_WORK_INSTRUCTION.md)** | 타 IP Name 앱 업데이트 작업 지시서 | 다른 AI 및 프로젝트에 즉시 전달 가능한 8대 핵심 원칙 통합 프롬프트, 모듈별 구현 코드, 53종 핵심 파일 검증표 |
 | **[DEVELOPMENT.md](./DEVELOPMENT.md)** | 개발 및 빌드 가이드 | 환경 설정, 빌드 스크립트(`build.bat`/`ps1`), 데스크톱 규격(650x920), 포트(3030), 4개 국어 자동 감지·동적 스크립트 주석, 셀프 교체·자동 재실행 업데이터, Inno Setup 6단계 인스톨러 & 프로그램 추가/제거 등록 |
-| **[PATCH_NOTES.md](./PATCH_NOTES.md)** | 버전별 패치 노트 | Semantic Versioning 기준 최신 `v1.16.1` 9차 자아성찰 결함 수정(업데이터 취소 워치독·Win32 GUID 격리·IPv6 적응형 폴링·UI 교정), 어댑터별 `IPv6 사용/해제(ms_tcpip6)` 원클릭 토글, 비활성 랜카드 Win32/WMI 이중 탐지, `네트워크 연결(ncpa.cpl)` 열기 버튼, 공식 GitHub 저장소(`ahbiyout-all/IpName2`) 및 공식 채널(`www.cisnet.co.kr`) 동기화 |
+| **[PATCH_NOTES.md](./PATCH_NOTES.md)** | 버전별 패치 노트 | Semantic Versioning 기준 최신 `v1.16.2` 10차 자아성찰 결함 수정(업데이터·리얼 IP 훅 안정화, 업데이터 URL·사전 취소·번들 검증, 미연결 고정 IP 게이트웨이/DNS·`{GUID}` 정규화, C99 `SO_ERROR` 검증, `static_vc_runtime`), 어댑터별 `IPv6 사용/해제(ms_tcpip6)` 원클릭 토글, 비활성 랜카드 Win32/WMI 이중 탐지, `네트워크 연결(ncpa.cpl)` 열기 버튼, 공식 GitHub 저장소(`ahbiyout-all/IpName2`) 및 공식 채널(`www.cisnet.co.kr`) 동기화 |
 | **[ARCHITECTURE.md](./ARCHITECTURE.md)** | 시스템 아키텍처 명세서 | Rust Tauri Backend (`updater.rs`), Win32 Native C++ API (`SetupAPI`/`CfgMgr32`), 순수 창작 DLL(`ipname_core.dll`), 셀프 교체·자동 재실행 업데이트 파이프라인, `LanguageContext` 다국어 파이프라인 |
-| **[DLL_SPECIFICATION.md](./DLL_SPECIFICATION.md)** | 순수 창작 DLL 명세서 | `ipname_core.dll` C-ABI 규격, 물리/가상 어댑터 정밀 판별(`IpName_DistinguishAdapter`), Layer-2 ARP IP 충돌 감지(`SendARP`), 넌블로킹 TCP 포트 진단, 서브넷 비트 연산기, 기존 시스템 DLL 감사 보고서 |
-| **[ROADMAP.md](./ROADMAP.md)** | 기술 로드맵 & 작업 이력 | 프로젝트 마일스톤, 아키텍처 업그레이드 및 전 계층 감사·검증 완료 기록 (`ROADMAP-001` ~ `ROADMAP-039`) |
+| **[DLL_SPECIFICATION.md](./DLL_SPECIFICATION.md)** | 순수 창작 DLL 명세서 | `ipname_core.dll` C-ABI 규격, 물리/가상 어댑터 정밀 판별(`IpName_DistinguishAdapter`), Layer-2 ARP IP 충돌 감지(`SendARP`), 넌블로킹 TCP 포트 진단(`SO_ERROR` 검증), 서브넷 비트 연산기, 기존 시스템 DLL 감사 보고서 |
+| **[ROADMAP.md](./ROADMAP.md)** | 기술 로드맵 & 작업 이력 | 프로젝트 마일스톤, 아키텍처 업그레이드 및 전 계층 감사·검증 완료 기록 (`ROADMAP-001` ~ `ROADMAP-040`) |
 | **[VERSIONING_POLICY.md](./VERSIONING_POLICY.md)** | 버전 관리 및 기록 정책 | **MAJOR.MINOR.PATCH** 3단계 버전 관리 원칙, 버전 삼중 동기화(Triple Lockstep), 다단 동적 버전 자동 추출 및 특이점 기록 규칙 |
 | **[LICENSE_NOTICE.md](./LICENSE_NOTICE.md)** | 라이선스 고지사항 | 오픈소스 라이선스 고지 및 MIT License 전문 (Tauri, React, Vite, Tailwind CSS, Lucide, Jimp 등) |
 

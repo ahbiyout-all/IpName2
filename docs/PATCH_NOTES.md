@@ -2,6 +2,27 @@
 
 본 문서는 **AhBiYout IpName2**의 버전별 업데이트 및 버그 수정 내역을 기록합니다.
 
+## [v1.16.2] - 2026-12-01
+
+### 1. 10차 자아성찰(Self-Reflection & Deep Audit) 전 계층 결함 수정 및 문서 정합성 강화
+* **업데이트 확인 및 리얼 IP 훅 초기 실행 단일화 & 타이머 누수 차단 (`src/hooks/useGitHubUpdate.ts`, `src/hooks/useRealIp.ts`)**:
+  - `useGitHubUpdate.ts`의 `checkUpdate`가 `language`·`autoSelfUpdate`·`installEnv` 의존성을 직접 구독하던 구조로 인해 앱 초기화, 언어 전환 또는 자동 업데이트 토글 변경 시마다 백그라운드 GitHub API 체크(`setTimeout 2.2s`)가 중복 예약되던 결함을 해결했습니다. 최신 상태는 Ref로 동기화하고 초기 마운트 가드(`startupCheckDoneRef`)를 적용해 자동 조회가 최초 1회만 실행되도록 안정화했으며, 웹 미리보기 모의 업데이트 타이머(`mockTimersRef`)도 언마운트·취소 시 즉시 해제되도록 정리했습니다.
+  - `useRealIp.ts`의 `fetchRealIp`가 `localeTag`·`t` 변경 시마다 재성성되어 언어 전환 때마다 외부 공인 IP API(`ipwho.is` / `api.ipify.org`)를 불필요하게 재호출하던 문제를 Ref 동기화 및 `initialFetchDoneRef` 가드로 해소했습니다.
+* **자동 업데이터 URL 파싱·사전 취소 및 번들 교체 원자성 강화 (`src-tauri/src/updater.rs`)**:
+  - `validate_github_release_url`에 공백·제어문자·백슬래시(`\`) 차단과 호스트 내 사용자 정보(`@`) 및 포트(`:`) 거부 규칙을 추가해 허용된 GitHub 릴리스 호스트 검증을 한층 엄격화했습니다.
+  - `perform_self_update_blocking`에서 스테이징 디렉터리 생성 직후 PowerShell 다운로더 스폰 이전 시점에도 `UPDATE_CANCELLED`를 즉시 점검하여 직전 취소 요청 시 불필요한 프로세스 실행을 차단했습니다.
+  - `apply_update.ps1`의 `portable-bundle` 모드에서 `Copy-WithRetry` 반환값을 검증하도록 개선해 `IpName2.exe` 교체에 실패한 경우 `ipname_core.dll` 등 부속 파일을 덮어쓰지 않고 기존 바이너리를 온전하게 복구·재실행하도록 안전성을 보강했습니다.
+* **Win32 미연결 고정 IP 게이트웨이·DNS 레지스트리 보완 및 GUID 중괄호 정규화 (`src-tauri/src/windows_native.rs`)**:
+  - 케이블 미연결(`Disconnected`) 상태의 고정 IP(`!is_dhcp`) 어댑터에서 OS가 IPv4 주소만 반환하고 게이트웨이 또는 DNS를 생략하는 경우에도 `read_saved_tcpip_config`로 저장된 게이트웨이·DNS·보조 IP를 누락 항목별로 정확히 복원하도록 조건을 확장했습니다.
+  - `read_saved_tcpip_config` 및 다중 IP 정렬(Priority A) 레지스트리 경로 조합 시 중괄호(`{GUID}`) 누락 드라이버에도 대응하도록 GUID 정규화를 적용했습니다.
+* **C99 네이티브 DLL 넌블로킹 TCP `SO_ERROR` 검증 & Rust 빌드·분류 코드 정비 (`native/ipname_core/src/ipname_core.c`, `src-tauri/build.rs`, `src/hooks/useSystemConfig.ts`)**:
+  - `IpName_CheckTcpPort`에서 `select()` 쓰기 가능 신호만 확인하던 기존 로직에 `getsockopt(s, SOL_SOCKET, SO_ERROR, ...)` 실제 소켓 오류 코드 검증을 추가해 VPN/LSP 환경의 연결 거부 오탐을 차단했습니다.
+  - `src-tauri/build.rs`에 `WindowsAttributes::static_vc_runtime(true)`를 명시적으로 복원해 `tauri-build` 권고 규격 및 정적 런타임 링크를 일치시켰으며, `useSystemConfig.ts` WMI 가상 판별식의 중복 불리언 분기를 정리했습니다.
+* **버전 삼중 동기화 (`v1.16.2`) 및 `/docs` 전수 갱신**:
+  - Semantic Versioning **PATCH** 승급(`1.16.1` ➔ `1.16.2`)을 적용해 10지점 버전 락스텝, 다국어 README 4종, `ROADMAP-040` 및 `/docs/` 기술 문서 전체를 최신 상태로 동기화했습니다.
+
+---
+
 ## [v1.16.1] - 2026-11-30
 
 ### 1. 9차 자아성찰(Self-Reflection & Deep Audit) 전 계층 결함 수정 및 문서 정합성 강화

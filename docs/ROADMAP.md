@@ -433,4 +433,14 @@ This document tracks high-priority features, reliability fixes, and architecture
   4. Verify 232-key 4-language (`ko/en/ja/zh`) parity and synchronize PATCH version `1.16.1` across all 10 lockstep targets, multilingual READMEs, and `/docs/*`.
 - **Validation**: Triple Lockstep version `1.16.1` synchronized across all 10 targets; 6-stage `verify-core-files.cjs` (53 core files), `compile_applet`, and `lint_applet` verified.
 
-
+#### [ROADMAP-040] Round 10 Self-Reflection & Deep Audit: Hook Fetch Stability, Updater URL/Bundle Safety, Disconnected Static Tcpip Backfill & C99 TCP SO_ERROR Verification (v1.16.2)
+- **Priority**: P1
+- **Status**: VERIFIED
+- **Target Files**: `src/hooks/{useGitHubUpdate,useRealIp,useSystemConfig}.ts`, `src-tauri/{build.rs,src/{updater,windows_native}.rs}`, `native/ipname_core/src/ipname_core.c`, `docs/*`, `README*.md`
+- **Description**: Conduct a comprehensive Round 10 Self-Reflection & Deep Audit stabilizing startup update/WAN-IP hooks against re-triggering on state/language switches, hardening updater URL/cancel/bundle-swap checks, extending disconnected static Tcpip gateway/DNS restoration and `{GUID}` normalization, verifying `SO_ERROR` via `getsockopt` in `IpName_CheckTcpPort`, aligning `build.rs` with `static_vc_runtime(true)`, and synchronizing all documentation.
+- **Acceptance Criteria**:
+  1. Refactor `useGitHubUpdate.ts` (`startupCheckDoneRef` + refs + `mockTimersRef`) and `useRealIp.ts` (`initialFetchDoneRef` + refs) so background startup HTTP checks execute once without re-firing on language, env, or toggle changes.
+  2. Tighten `validate_github_release_url` (`@`, `:`, whitespace/control/backslash rejection), add pre-spawn `UPDATE_CANCELLED` check, and enforce `$exeSwapped` verification before extra bundle asset overwrite in `updater.rs`.
+  3. Normalize `{GUID}` registry paths and backfill missing gateway/DNS/secondary IPs from Tcpip registry for disconnected static NICs in `windows_native.rs`.
+  4. Verify `SO_ERROR` via `getsockopt` in `IpName_CheckTcpPort` (`ipname_core.c`), restore `WindowsAttributes::static_vc_runtime(true)` in `build.rs`, simplify redundant WMI predicate in `useSystemConfig.ts`, and synchronize PATCH version `1.16.2` across all 10 lockstep targets, multilingual READMEs, and `/docs/*`.
+- **Validation**: Triple Lockstep version `1.16.2` synchronized across all 10 targets; 6-stage `verify-core-files.cjs` (53 core files), `compile_applet`, and `lint_applet` verified.

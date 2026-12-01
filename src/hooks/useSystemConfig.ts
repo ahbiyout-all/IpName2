@@ -807,9 +807,7 @@ try {
                     const macNorm = normalizeMac(w.MACAddress);
                     const descStr = String(w.Description || w.Name || '').trim();
                     const isWmiDisabled = Number(w.ConfigManagerErrorCode) === 22;
-                    const isItemVirt =
-                      (w.PhysicalAdapter === false && isVirtualAdapter(nameStr, undefined, descStr, undefined, macNorm)) ||
-                      isVirtualAdapter(nameStr, undefined, descStr, undefined, macNorm);
+                    const isItemVirt = isVirtualAdapter(nameStr, undefined, descStr, undefined, macNorm);
                     if (isItemVirt) {
                       virtualNetNames.add(nLower);
                     }

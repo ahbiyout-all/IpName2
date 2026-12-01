@@ -575,11 +575,18 @@ unsafe fn read_saved_tcpip_config(guid: &str) -> SavedTcpipConfig {
         additional_ips: Vec::new(),
     };
 
-    if guid.trim().is_empty() {
+    let raw_guid = guid.trim();
+    if raw_guid.is_empty() {
         return cfg;
     }
 
-    let subkey = format!("SYSTEM\\CurrentControlSet\\Services\\Tcpip\\Parameters\\Interfaces\\{}", guid.trim());
+    let braced_guid = if raw_guid.starts_with('{') && raw_guid.ends_with('}') {
+        raw_guid.to_string()
+    } else {
+        format!("{{{}}}", raw_guid.trim_matches(['{', '}']))
+    };
+
+    let subkey = format!("SYSTEM\\CurrentControlSet\\Services\\Tcpip\\Parameters\\Interfaces\\{}", braced_guid);
     let enable_dhcp = read_registry_dword(HKEY_LOCAL_MACHINE, &subkey, "EnableDHCP").unwrap_or(1);
     cfg.is_dhcp = enable_dhcp != 0;
 
@@ -1092,17 +1099,24 @@ pub fn get_adapters_native() -> Result<Vec<NetworkAdapter>, String> {
                 .map(|set| !id_norm.is_empty() && set.contains(&id_norm))
                 .unwrap_or((addr.Anonymous2.Flags & 0x0100) != 0);
 
-            // If disabled (or static with unbound IP while link is down), populate saved Tcpip registry settings
-            if (!is_enabled || !is_dhcp) && ip_address.is_empty() && !id.is_empty() {
+            // If disabled (or static with missing IP/gateway/DNS while link is down), populate saved Tcpip registry settings
+            if (!is_enabled || !is_dhcp)
+                && (ip_address.is_empty() || gateway.is_empty() || primary_dns.is_empty())
+                && !id.is_empty()
+            {
                 let saved_cfg = read_saved_tcpip_config(&id);
                 if !is_enabled {
                     is_dhcp = saved_cfg.is_dhcp;
                 }
-                if !saved_cfg.ip_address.is_empty() {
+                if ip_address.is_empty() && !saved_cfg.ip_address.is_empty() {
                     ip_address = saved_cfg.ip_address;
                     subnet_mask = saved_cfg.subnet_mask;
+                    if additional_ips.is_empty() {
+                        additional_ips = saved_cfg.additional_ips;
+                    }
+                }
+                if gateway.is_empty() && !saved_cfg.gateway.is_empty() {
                     gateway = saved_cfg.gateway;
-                    additional_ips = saved_cfg.additional_ips;
                 }
                 if primary_dns.is_empty() && !saved_cfg.primary_dns.is_empty() {
                     primary_dns = saved_cfg.primary_dns;
@@ -1129,7 +1143,12 @@ pub fn get_adapters_native() -> Result<Vec<NetworkAdapter>, String> {
                 // Priority A: Check Windows Tcpip Registry for active DHCP lease or static IPAddress order
                 if !id.is_empty() {
                     use windows_sys::Win32::System::Registry::HKEY_LOCAL_MACHINE;
-                    let subkey = format!("SYSTEM\\CurrentControlSet\\Services\\Tcpip\\Parameters\\Interfaces\\{}", id);
+                    let braced_id = if id.starts_with('{') && id.ends_with('}') {
+                        id.clone()
+                    } else {
+                        format!("{{{}}}", id.trim_matches(['{', '}']))
+                    };
+                    let subkey = format!("SYSTEM\\CurrentControlSet\\Services\\Tcpip\\Parameters\\Interfaces\\{}", braced_id);
                     let reg_value_name = if is_dhcp { "DhcpIPAddress" } else { "IPAddress" };
                     if let Some(reg_list) = read_registry_strings(HKEY_LOCAL_MACHINE, &subkey, reg_value_name) {
                         if let Some(first_reg_ip) = reg_list.first() {

@@ -187,6 +187,7 @@ export function useRealIp() {
 
         setData(updatedInfo);
 
+        cacheTimestampRef.current = now.getTime();
         try {
           const toCache: CachedRealIp = {
             ip: resolvedIp,

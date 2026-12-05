@@ -36,7 +36,7 @@
   #include <unistd.h>
 #endif
 
-#define IPNAME_VERSION "1.16.4"
+#define IPNAME_VERSION "1.16.6"
 
 /* Helper: case-insensitive substring search */
 static int str_contains_ci(const char* haystack, const char* needle) {
@@ -477,7 +477,7 @@ IPNAME_API IpNameStatus IPNAME_CALL IpName_CheckIpConflictEx(
     }
 #else
     /* Non-Windows mock for preview environments */
-    if (own_mac && (str_contains_ci(own_mac, "AA:BB:CC:11:22:33") || str_contains_ci(own_mac, "18:C0:4D:7F:68:08"))) {
+    if (own_mac && (mac_oui_matches(own_mac, "AABBCC") || mac_oui_matches(own_mac, "18C04D"))) {
         out_result->is_conflict = 0;
         snprintf(out_result->conflicting_mac, sizeof(out_result->conflicting_mac), "%s", own_mac);
         snprintf(out_result->message, sizeof(out_result->message),

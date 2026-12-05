@@ -61,7 +61,7 @@ export const RealIpSection = memo(() => {
 
           <div className="flex items-center gap-1 shrink-0" title={t('privateVsPublicTip')}>
             <span className="text-xs font-bold text-foreground leading-none">{t('realIpShort')}</span>
-            <span className="text-[9px] px-1 py-0.2 rounded bg-primary/10 text-primary border border-primary/20 font-bold">
+            <span className="text-[9px] px-1 py-0.5 rounded bg-primary/10 text-primary border border-primary/20 font-bold">
               WAN
             </span>
           </div>
@@ -73,7 +73,7 @@ export const RealIpSection = memo(() => {
               {realIp.ip || (isLoading ? t('checking') : '---')}
             </span>
             {realIp.ip && (
-              <span className="text-[8px] font-mono px-1 py-0.2 rounded bg-[var(--border)] text-text-muted font-bold shrink-0">
+              <span className="text-[8px] font-mono px-1 py-0.5 rounded bg-[var(--border)] text-text-muted font-bold shrink-0">
                 {realIp.ip.includes(':') ? 'IPv6' : 'IPv4'}
               </span>
             )}

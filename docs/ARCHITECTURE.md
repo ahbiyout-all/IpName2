@@ -1,6 +1,6 @@
 # IpName2 시스템 아키텍처 (System Architecture)
 
-본 문서는 **AhBiYout IpName2 v1.16.4**의 프론트엔드, 데스크톱 런타임(Tauri v2), Win32 Native C++ 계층, 순수 창작 DLL(`ipname_core.dll`), 셀프 교체·자동 재실행 업데이터(`updater.rs`), Inno Setup 인스톨러, 포터블 배포 파이프라인, GitHub Releases 실시간 업데이트 및 핵심 파일 관리 파이프라인의 전체 소프트웨어 구조를 기술합니다.
+본 문서는 **AhBiYout IpName2 v1.16.6**의 프론트엔드, 데스크톱 런타임(Tauri v2), Win32 Native C++ 계층, 순수 창작 DLL(`ipname_core.dll`), 셀프 교체·자동 재실행 업데이터(`updater.rs`), Inno Setup 인스톨러, 포터블 배포 파이프라인, GitHub Releases 실시간 업데이트 및 핵심 파일 관리 파이프라인의 전체 소프트웨어 구조를 기술합니다.
 
 ---
 
@@ -57,20 +57,20 @@ IpName2는 **초경량 무설치(Portable)** 실행과 **초고속 오프라인 
 * `src/App.tsx`: 최상위 뷰 컨트롤러, 시스템 정보, **리얼 IP(공인 IP) 위젯**, **[물리 어댑터] / [가상 어댑터] / [전체]** 필터링 제어 및 수평 스크롤 어댑터 탭 관리, 안전 확인 모달(`ConfirmModal`) 연동.
 * `src/components/RealIpSection.tsx`: 리얼 IP(공인 WAN IP), ISP 통신사, 위치 정보 실시간 표시 위젯.
 * `src/hooks/useRealIp.ts`: `ipwho.is` 및 `api.ipify.org` 병렬 비동기 조회와 PowerShell 무정지 폴백 엔진.
-* `src/components/AdapterItem.tsx`: 네트워크 어댑터 상세 카드 컴포넌트, 랜카드 전원 제어, 어댑터별 IPv6(`ms_tcpip6`) 원클릭 토글 스위치, [IP 충돌 검사] 배지 및 스마트 IP 동기화 연동.
+* `src/components/AdapterItem.tsx`: 네트워크 어댑터 상세 카드 컴포넌트, 랜카드 전원 제어, 어댑터별 IPv6(`ms_tcpip6`) 원클릭 토글 스위치, [IP 충돌 검사] 배지, DHCP/비활성 시에도 활성화된 MAC 복사 버튼(`pointer-events-auto`) 및 스마트 IP 동기화 연동.
 * `src/components/ExternalLink.tsx`: Tauri 데스크톱 환경에서 `<a target="_blank">` 중복 실행을 차단하고 `@tauri-apps/plugin-shell` `open()` 단일 호출을 보장하는 공용 외부 링크 컴포넌트.
 * `src/components/UpdateModal.tsx`: GitHub Releases 실시간 업데이트 알림 모달 (버전 차이 비교, 직접 다운로드 및 외부 브라우저 런처).
-* `src/hooks/useGitHubUpdate.ts`: GitHub REST API 비동기 쿼리 및 Semantic Versioning 비교 엔진.
-* `src/components/SubnetMaskSelector.tsx`: `/24`, `/25`, `/26`, `/29`, `/16` 서브넷 마스크 프리셋 오버레이 셀렉터.
+* `src/hooks/useGitHubUpdate.ts`: GitHub REST API 비동기 쿼리 및 Semantic Versioning 비교 엔진 (`installing`/`relaunching` 진행 시에만 재트리거 방지 키 기록, 실패·취소 시 즉시 해제).
+* `src/components/SubnetMaskSelector.tsx`: `/24`, `/25`, `/26`, `/29`, `/16` 서브넷 마스크 프리셋 오버레이 셀렉터 (`suppressNextFocusOpenRef` 선택 후 재오픈 방지 가드 포함).
 * `src/components/ConfirmModal.tsx`: 네트워크 단절 등 파괴적 작업 시 사용자 실수를 방지하는 안전 확인 모달.
 * `src/components/QuickDnsSettings.tsx`: KT, SKB, LGU+, Google DNS 원클릭 프리셋 주입 컨트롤.
 * `src/contexts/LanguageContext.tsx` & `src/i18n/translations.ts`: `navigator.language` 기반 4개 국어(`ko`/`en`/`ja`/`zh`) 자동 감지, `<html lang>` 실시간 동기화, 4종 언어 완전 대칭 딕셔너리 제공.
-* `src/hooks/useSystemConfig.ts`: 통합 시스템 상태 머신 (어댑터 목록, IP/DNS, IPv6 바인딩 제어 `toggleAdapterIpv6`, 컴퓨터 이름, 저장/토글 핸들러, IPv4 Primary 강제 정렬, 선택 언어 기반 PowerShell 명령별 동적 주석 생성).
+* `src/hooks/useSystemConfig.ts`: 통합 시스템 상태 머신 (어댑터 목록, IP/DNS, `Invoke-NetStep` `netsh` 종료 코드 검증, 작업 그룹 단독 저장 `isNameModified` 가드, IPv6 바인딩 제어 `toggleAdapterIpv6`, 컴퓨터 이름, 저장/토글 핸들러, IPv4 Primary 강제 정렬, 선택 언어 기반 PowerShell 명령별 동적 주석 생성).
 
 ### 2.2. 백엔드 및 Native 계층 (`/src-tauri`)
 * `src-tauri/src/lib.rs`: Tauri IPC 커맨드 라우팅 (`open_network_connections`, `get_system_info`, `get_adapters`, `ping_ipv4`, `calculate_subnet`, `check_ip_conflict`, `check_tcp_port`, `classify_ip`, `updater::*`).
-* `src-tauri/src/updater.rs`: **셀프 교체 및 자동 재실행 업데이터 엔진**. 실행 형태(`installed` vs `portable-bundle` vs `portable-single` vs `dev`) 자동 판별, GitHub HTTPS 호스트(`@`/포트/제어문자 차단 포함) 화이트리스트 검증, 실시간 진행률 스트리밍(`self-update-progress`), 사전·실시간 중단 워치독(`taskkill`)·병렬 `stderr` 드레인·동적 버전 User-Agent, `MZ`/`PK` 바이너리 서명 검증, 안전 백업(`.ipname_bak`)·번들 EXE 선검증 및 분리형 PowerShell 헬퍼(`apply_update.ps1`)를 통한 무중단 셀프 교체·자동 재실행 수행.
-* `src-tauri/src/windows_native.rs`: Windows Win32 API FFI 바인딩. `GetAdaptersAddresses`, `Tcpip6\Linkage\Bind` 레지스트리 및 `SetupDiGetClassDevsW`/`CM_Get_DevNode_Status`(`setupapi`/`cfgmgr32`)·`{GUID}` 정규화 Tcpip 레지스트리를 결합해 활성·비활성(`CM_PROB_DISABLED = 22`) 어댑터, GUID 우선 격리, IPv6 바인딩 상태 및 비활성·미연결 고정 IP의 저장 IP/게이트웨이/DNS 구성을 마이크로초 단위로 쿼리 (`#[allow(non_snake_case)]` 적용으로 0 Warnings 달성).
+* `src-tauri/src/updater.rs`: **셀프 교체 및 자동 재실행 업데이터 엔진**. 실행 형태(`installed` vs `portable-bundle` vs `portable-single` vs `dev`) 자동 판별, GitHub HTTPS 호스트(`@`/포트/제어문자 차단 포함) 화이트리스트 검증, 실시간 진행률·검증 실패 `"error"` 이벤트 스트리밍(`self-update-progress`), 사전·실시간 중단 워치독(`taskkill`)·병렬 `stderr` 드레인·동적 버전 User-Agent, `MZ`/`PK` 바이너리 서명 검증, `$setupProc.ExitCode`(`0`/`3010`) 확인, 안전 백업(`.ipname_bak`)·번들 EXE 선검증 및 분리형 PowerShell 헬퍼(`apply_update.ps1`)를 통한 무중단 셀프 교체·자동 재실행 수행.
+* `src-tauri/src/windows_native.rs`: Windows Win32 API FFI 바인딩. `GetAdaptersAddresses`, `Tcpip6\Linkage\Bind` 레지스트리 및 `SetupDiGetClassDevsW`/`CM_Get_DevNode_Status`(`setupapi`/`cfgmgr32`)·`{GUID}` 정규화 Tcpip 레지스트리를 결합해 활성·비활성(`CM_PROB_DISABLED = 22`) 어댑터, GUID 우선 격리, `is_hypervisor_mac_oui` 하이픈 MAC 정규화 판별, IPv6 바인딩 상태 및 비활성·미연결 고정 IP의 저장 IP/게이트웨이/DNS 구성을 마이크로초 단위로 쿼리 (`#[allow(non_snake_case)]` 적용으로 0 Warnings 달성).
 * `src-tauri/tauri.conf.json`: 창 크기(650x920, 최소 650x760), 단일 인스턴스 락, NSIS 타깃 번들 설정.
 * `src-tauri/build.rs`: `tauri_build::WindowsAttributes::new().static_vc_runtime(true).app_manifest(...)`를 통한 UAC `requireAdministrator` 실행 권한 매니페스트, 정적 VC 런타임 링크 및 Common Controls v6 내장.
 

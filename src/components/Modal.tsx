@@ -8,9 +8,18 @@ interface ModalProps {
   children: React.ReactNode;
   footer?: React.ReactNode;
   preventClose?: boolean;
+  maxWidthClass?: string;
 }
 
-export const Modal: React.FC<ModalProps> = ({ isOpen, onClose, title, children, footer, preventClose = false }) => {
+export const Modal: React.FC<ModalProps> = ({
+  isOpen,
+  onClose,
+  title,
+  children,
+  footer,
+  preventClose = false,
+  maxWidthClass = 'max-w-md'
+}) => {
   useEffect(() => {
     if (!isOpen || preventClose) return;
     const handleKeyDown = (event: KeyboardEvent) => {
@@ -35,7 +44,7 @@ export const Modal: React.FC<ModalProps> = ({ isOpen, onClose, title, children, 
         }
       }}
     >
-      <div className="bg-[var(--card)] border border-[var(--border)] rounded-xl shadow-2xl w-full max-w-md overflow-hidden animate-in fade-in zoom-in-95 duration-200">
+      <div className={`bg-[var(--card)] border border-[var(--border)] rounded-xl shadow-2xl w-full ${maxWidthClass} mx-3 overflow-hidden animate-in fade-in zoom-in-95 duration-200`}>
         <div className="flex items-center justify-between px-4 py-3 border-b border-[var(--border)] bg-[var(--card-hover)]">
           <h3 className="font-bold text-sm">{title}</h3>
           {!preventClose && (

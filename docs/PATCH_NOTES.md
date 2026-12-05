@@ -2,6 +2,42 @@
 
 본 문서는 **AhBiYout IpName2**의 버전별 업데이트 및 버그 수정 내역을 기록합니다.
 
+## [v1.16.6] - 2026-12-05
+
+### 1. 11차 자아성찰(Self-Reflection & Deep Audit) 전 계층 결함 수정 및 문서 정합성 강화
+* **PowerShell `netsh` 무음 실패(Exit 0 오판) 차단 & 작업 그룹 단독 저장 지원 (`src/hooks/useSystemConfig.ts`)**:
+  - `saveNetworkConfig` 내 `netsh interface ipv4 ...` 실행부에 헬퍼 `Invoke-NetStep([scriptblock]$Step)`을 도입해 매 명령 전 `$global:LASTEXITCODE = 0` 초기화 및 `2>&1` 스트림 캡처 후 `$LASTEXITCODE -ne 0` 시 즉시 예외를 발생시키도록 수정했습니다. 기존 `$ErrorActionPreference = 'Stop'` + `2>&1 | Out-Null` 조합이 콘솔 네이티브 실행 파일(`netsh.exe`)의 종료 코드 실패를 삼켜 성공 토스트를 띄우던 결함을 원천 해소했습니다.
+  - `saveSystemInfo`에서 컴퓨터 이름 변경 여부(`isNameModified = trimmedName !== origName`)를 구분해 이미 15자를 초과한 DNS 호스트명을 유지한 채 작업 그룹(Workgroup)만 단독 수정할 때도 불필요한 15자 길이 차단 오류가 발생하지 않도록 교정했습니다. (웹 미리보기 모의 값 공백 트림 보완 포함)
+* **서브넷 마스크 셀렉터 포커스 재오픈 트랩 해소 & DHCP/비활성 상태 MAC 복사 복구 (`SubnetMaskSelector.tsx`, `AdapterItem.tsx`, `App.tsx`, `Footer.tsx`, `RealIpSection.tsx`)**:
+  - `SubnetMaskSelector.tsx`의 `handleSelect`에서 프리셋 선택 후 `setIsOpen(false)`와 `inputRef.current?.focus()`를 연속 호출할 때 `onFocus` 핸들러가 드롭다운을 즉시 다시 열어버리던 포커스 트랩을 `suppressNextFocusOpenRef` 가드로 해결했습니다.
+  - `AdapterItem.tsx`에서 `opacity-40 grayscale pointer-events-none` 스타일을 MAC 주소 열을 포함한 3열 그리드 전체에 걸어두던 구조를 5개 편집·진단 필드 개별 블록으로 분리해, DHCP 모드나 어댑터 비활성화 상태에서도 MAC 주소 복사 버튼(`CopyButton`, `pointer-events-auto`)을 정상 클릭할 수 있도록 개선했습니다.
+  - `AdapterItem.tsx`, `SubnetMaskSelector.tsx`, `App.tsx`, `Footer.tsx`, `RealIpSection.tsx` 전반에 남아 있던 비표준 Tailwind 유틸리티 클래스 `py-0.2`를 표준 `py-0.5`로 일괄 교정했습니다.
+* **업데이터 조기 버전 잠금·오류 이벤트 누락 수정 & 리얼 IP 캐시 타임스탬프 갱신 (`useGitHubUpdate.ts`, `useRealIp.ts`, `updater.rs`)**:
+  - `useGitHubUpdate.ts`가 `perform_self_update` 호출 직전 `LAST_SELF_UPDATED_VER_KEY`를 선기록하던 구조를 수정해 실제 `installing`/`relaunching` 단계 또는 완료 시점에만 기록하고 취소(`cancelSelfUpdate`)·실패(`catch`) 시 즉시 제거하도록 변경했습니다. (업데이트 실패 후 10분 재시도 차단 오류 해소)
+  - `useRealIp.ts`에서 수동/자동 갱신 성공 시 `cacheTimestampRef.current = now.getTime()`을 갱신해 이후 캐시 신선도(`isFreshCache`) 판단이 구 타임스탬프에 머물지 않도록 교정했습니다.
+  - `src-tauri/src/updater.rs`가 다운로드 크기(`< 102,400B`) 및 `MZ`/`PK` 헤더 검증 실패 시 `"error"` 진행 이벤트를 `emit_progress`로 송신하도록 보강하고, `apply_update.ps1`의 설치형 업그레이드 완료 후 `$setupProc.ExitCode`(`0`·`3010`만 정상 허용)를 검증하도록 강화했습니다.
+* **Win32/C99 하이픈 구분 MAC 주소 하이퍼바이저 OUI 판별 정규화 (`windows_native.rs`, `ipname_core.c`, `postbuild-rename.cjs`, `build.bat`)**:
+  - `src-tauri/src/windows_native.rs`에 `is_hypervisor_mac_oui`를 도입해 하이픈 구분 Windows MAC 문자열(`00-15-5D-...`)과 콜론 구분 문자열을 모두 hex 6자리 OUI로 정규화 대조하도록 수정해 C99 `mac_oui_matches`와 100% 일치시켰습니다.
+  - `native/ipname_core/src/ipname_core.c`의 모의 자체 MAC 비교 역시 `mac_oui_matches`로 정규화하고, `bin/postbuild-rename.cjs` 및 `build.bat` 내 잔존 구버전 예시 문자열(`1.16.4`)을 `1.16.6`으로 정렬했습니다.
+* **버전 삼중 동기화 (`v1.16.6`) 및 `/docs` 전수 갱신**:
+  - Semantic Versioning **PATCH** 승급(`1.16.5` ➔ `1.16.6`)을 적용해 10지점 버전 락스텝, 다국어 README 4종, `ROADMAP-044` 및 `/docs/` 기술 문서 전체를 최신 상태로 동기화했습니다.
+
+---
+
+## [v1.16.5] - 2026-12-05
+
+### 1. Windows 11 Fluent 글래스 신규 앱 아이콘 적용 및 손상 PNG 자산 전면 복구 (`IpName2.png`, `IpName2.ico`, `public/favicon.ico`, `src-tauri/icons/*`)
+* **Windows 11 Fluent 모던 글래스 공식 아이콘 제작 및 적용**:
+  - 딥 코발트 아크릴 글래스 바탕 위에 3노드 네트워크 심볼과 프로스트 화이트 글래스 **`IpName2`** 명패·에메랄드 활성 도트를 결합한 **시안 A** 디자인을 마스터 아이콘으로 채택했습니다.
+  - 외곽 흰 배경을 안티앨리어싱 디프린지 알고리즘으로 투명 처리해 다크/라이트 작업표시줄 모두에서 백색 테두리 번짐 없이 선명하게 표시되도록 가공하고, 루트 `IpName2.png`·`app-icon.png`·`src-tauri/icons/icon.png` (`512×512`)에 일괄 반영했습니다.
+* **멀티 해상도 `.ico` 및 손상되었던 Tauri PNG 아이콘 14종 전면 복구**:
+  - `IpName2.ico` 및 `public/favicon.ico`를 4종 해상도(`16×16`, `32×32`, `48×48`, `128×128`) 무압축 32비트 RGBA DIB 기반 멀티 아이콘으로 새로 인코딩하고, `fix-icon.cjs`를 통해 `rc.exe` 호환 `src-tauri/icons/icon.ico`를 재생성했습니다.
+  - 기존 `src-tauri/icons/` 내 14종 PNG(`32x32.png`~`Square310x310Logo.png`, `StoreLogo.png`) 파일 선두의 PNG 시그니처(`89 50 4E 47`)가 손상되어 이미지 파서가 읽지 못하던 숨은 자산 결함을 발견해, 15종 전체를 유효한 투명 RGBA PNG로 새로 생성·검증했습니다.
+* **버전 삼중 동기화 (`v1.16.5`) 및 `/docs` 전수 갱신**:
+  - Semantic Versioning **PATCH** 승급(`1.16.4` ➔ `1.16.5`)을 적용해 10지점 버전 락스텝, 다국어 README 4종, `ROADMAP-043` 및 `/docs/` 기술 문서 전체를 최신 상태로 동기화했습니다.
+
+---
+
 ## [v1.16.4] - 2026-12-05
 
 ### 1. 라이선스 정의 전수 검토·정비 및 4개 국어(KO/EN/JA/ZH) 다국어 라이선스 UI/문서 적용 (`Footer.tsx`, `translations.ts`, `LICENSE_NOTICE.md`, `setup.iss`)

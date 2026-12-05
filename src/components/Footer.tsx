@@ -234,7 +234,7 @@ export const Footer: React.FC<FooterProps> = ({ onCheckUpdate }) => {
                 key={lang}
                 type="button"
                 onClick={() => setLanguage(lang)}
-                className={`px-1 py-0.2 rounded font-bold uppercase transition-colors cursor-pointer ${
+                className={`px-1 py-0.5 rounded font-bold uppercase transition-colors cursor-pointer ${
                   language === lang ? 'bg-primary text-primary-foreground' : 'text-muted-foreground hover:text-foreground'
                 }`}
                 title={`Language: ${lang.toUpperCase()}`}

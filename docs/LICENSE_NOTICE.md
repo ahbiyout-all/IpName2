@@ -2,7 +2,7 @@
 
 > **Language**: [🇰🇷 한국어](#ko) | [🇺🇸 English](#en) | [🇯🇵 日本語](#ja) | [🇨🇳 简体中文](#zh) | [📦 Component Inventory](#components) | [📜 MIT Full Text](#mit-text)
 
-본 문서(**AhBiYout IpName2 v1.16.4**)는 프로젝트의 **MIT License** 정의와 사용·배포 조건, 그리고 포함된 모든 오픈소스 및 네이티브 컴포넌트의 라이선스 고지를 **한국어 · English · 日本語 · 简体中文** 4개 국어로 제공합니다. 공식 저장소 루트의 [`LICENSE`](../LICENSE) 파일은 GitHub SPDX 및 Windows 인스톨러 호환성을 위해 표준 영문 MIT 전문을 유지합니다.
+본 문서(**AhBiYout IpName2 v1.16.6**)는 프로젝트의 **MIT License** 정의와 사용·배포 조건, 그리고 포함된 모든 오픈소스 및 네이티브 컴포넌트의 라이선스 고지를 **한국어 · English · 日本語 · 简体中文** 4개 국어로 제공합니다. 공식 저장소 루트의 [`LICENSE`](../LICENSE) 파일은 GitHub SPDX 및 Windows 인스톨러 호환성을 위해 표준 영문 MIT 전문을 유지합니다.
 
 ---
 
@@ -10,7 +10,7 @@
 ## 🇰🇷 한국어 (Korean)
 
 ### 1. 프로젝트 및 라이선스 개요
-* **프로젝트명**: AhBiYout IpName2 v1.16.4 (`SPDX-License-Identifier: MIT`)
+* **프로젝트명**: AhBiYout IpName2 v1.16.6 (`SPDX-License-Identifier: MIT`)
 * **개발자 / 저작권**: **AhBiYout** (`Copyright (c) 2026 AhBiYout`)
 * **공식 GitHub 저장소**: [https://github.com/ahbiyout-all/IpName2](https://github.com/ahbiyout-all/IpName2)
 * **공식 블로그**: [https://ahbiyoutvibe.blogspot.com/](https://ahbiyoutvibe.blogspot.com/)
@@ -32,7 +32,7 @@
 ## 🇺🇸 English
 
 ### 1. Project & License Overview
-* **Project**: AhBiYout IpName2 v1.16.4 (`SPDX-License-Identifier: MIT`)
+* **Project**: AhBiYout IpName2 v1.16.6 (`SPDX-License-Identifier: MIT`)
 * **Developer / Copyright**: **AhBiYout** (`Copyright (c) 2026 AhBiYout`)
 * **Official GitHub Repository**: [https://github.com/ahbiyout-all/IpName2](https://github.com/ahbiyout-all/IpName2)
 * **Official Blog**: [https://ahbiyoutvibe.blogspot.com/](https://ahbiyoutvibe.blogspot.com/)
@@ -54,7 +54,7 @@
 ## 🇯🇵 日本語 (Japanese)
 
 ### 1. プロジェクトおよびライセンス概要
-* **プロジェクト名**: AhBiYout IpName2 v1.16.4 (`SPDX-License-Identifier: MIT`)
+* **プロジェクト名**: AhBiYout IpName2 v1.16.6 (`SPDX-License-Identifier: MIT`)
 * **開発者・著作権**: **AhBiYout** (`Copyright (c) 2026 AhBiYout`)
 * **公式 GitHub リポジトリ**: [https://github.com/ahbiyout-all/IpName2](https://github.com/ahbiyout-all/IpName2)
 * **公式ブログ**: [https://ahbiyoutvibe.blogspot.com/](https://ahbiyoutvibe.blogspot.com/)
@@ -76,7 +76,7 @@
 ## 🇨🇳 简体中文 (Simplified Chinese)
 
 ### 1. 项目与许可证概述
-* **项目名称**: AhBiYout IpName2 v1.16.4 (`SPDX-License-Identifier: MIT`)
+* **项目名称**: AhBiYout IpName2 v1.16.6 (`SPDX-License-Identifier: MIT`)
 * **开发者 / 版权**: **AhBiYout** (`Copyright (c) 2026 AhBiYout`)
 * **官方 GitHub 仓库**: [https://github.com/ahbiyout-all/IpName2](https://github.com/ahbiyout-all/IpName2)
 * **官方博客**: [https://ahbiyoutvibe.blogspot.com/](https://ahbiyoutvibe.blogspot.com/)
@@ -99,7 +99,7 @@
 
 | 구분 (Scope) | 컴포넌트 (Component) | 버전 (Version) | 라이선스 (SPDX) | 저작권 표기 (Copyright) | 역할 설명 (Role Summary) |
 | :--- | :--- | :--- | :--- | :--- | :--- |
-| **Native Engine** | **IpNameCore Native DLL** (`ipname_core.dll`) | `v1.16.4` | `MIT` | `Copyright (c) 2026 AhBiYout` | C99 Layer-2 ARP IP conflict check, in-process ICMP Ping, TCP port probe & subnet math ([Repo](https://github.com/ahbiyout-all/IpName2)) |
+| **Native Engine** | **IpNameCore Native DLL** (`ipname_core.dll`) | `v1.16.6` | `MIT` | `Copyright (c) 2026 AhBiYout` | C99 Layer-2 ARP IP conflict check, in-process ICMP Ping, TCP port probe & subnet math ([Repo](https://github.com/ahbiyout-all/IpName2)) |
 | **Runtime** | **Tauri Framework & Plugins** (`tauri`, `shell`, `process`, `log`) | `v2.11.1` | `MIT OR Apache-2.0` | `Copyright (c) 2017-present, The Tauri Programme Contributors` | WebView2 desktop runtime, IPC bridge & OS plugins ([tauri.app](https://tauri.app)) |
 | **Runtime** | **React & React DOM** | `v19.0.0` | `MIT` | `Copyright (c) Meta Platforms, Inc. and affiliates.` | Desktop UI component rendering & state management ([react.dev](https://react.dev)) |
 | **Runtime** | **Tailwind CSS** (`@tailwindcss/vite`) | `v4.1.14` | `MIT` | `Copyright (c) Tailwind Labs, Inc.` | Utility-first styling & multi-theme CSS variables ([tailwindcss.com](https://tailwindcss.com)) |

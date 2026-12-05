@@ -468,15 +468,25 @@ fn is_filter_or_pseudo_signature(name_lower: &str, desc_lower: &str) -> bool {
 }
 
 #[cfg(windows)]
+fn is_hypervisor_mac_oui(mac_str: &str) -> bool {
+    let hex: String = mac_str
+        .chars()
+        .filter(|c| c.is_ascii_hexdigit())
+        .collect::<String>()
+        .to_ascii_uppercase();
+    hex.starts_with("00155D")
+        || hex.starts_with("000569")
+        || hex.starts_with("000C29")
+        || hex.starts_with("005056")
+        || hex.starts_with("080027")
+        || hex.starts_with("525400")
+        || hex.starts_with("00163E")
+        || hex.starts_with("001C42")
+}
+
+#[cfg(windows)]
 fn is_virtual_signature(name_lower: &str, desc_lower: &str, mac_upper: &str, is_tunnel: bool) -> bool {
-    let is_hypervisor_mac = mac_upper.starts_with("00:15:5D")
-        || mac_upper.starts_with("00:05:69")
-        || mac_upper.starts_with("00:0C:29")
-        || mac_upper.starts_with("00:50:56")
-        || mac_upper.starts_with("08:00:27")
-        || mac_upper.starts_with("52:54:00")
-        || mac_upper.starts_with("00:16:3E")
-        || mac_upper.starts_with("00:1C:42");
+    let is_hypervisor_mac = is_hypervisor_mac_oui(mac_upper);
 
     is_tunnel
         || is_hypervisor_mac
@@ -1708,14 +1718,18 @@ pub fn distinguish_adapter_native(name: &str, desc: &str, mac: &str, if_type: u3
         };
     }
 
-    let is_hypervisor_mac = mac_upper.starts_with("00:15:5D")
-        || mac_upper.starts_with("00:05:69")
-        || mac_upper.starts_with("00:0C:29")
-        || mac_upper.starts_with("00:50:56")
-        || mac_upper.starts_with("08:00:27")
-        || mac_upper.starts_with("52:54:00")
-        || mac_upper.starts_with("00:16:3E")
-        || mac_upper.starts_with("00:1C:42");
+    let mac_hex: String = mac_upper
+        .chars()
+        .filter(|c| c.is_ascii_hexdigit())
+        .collect();
+    let is_hypervisor_mac = mac_hex.starts_with("00155D")
+        || mac_hex.starts_with("000569")
+        || mac_hex.starts_with("000C29")
+        || mac_hex.starts_with("005056")
+        || mac_hex.starts_with("080027")
+        || mac_hex.starts_with("525400")
+        || mac_hex.starts_with("00163E")
+        || mac_hex.starts_with("001C42");
 
     if is_hypervisor_mac {
         return AdapterDistinctionResult {

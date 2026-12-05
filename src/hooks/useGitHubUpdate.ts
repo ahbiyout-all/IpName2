@@ -4,7 +4,7 @@ import { useLanguage } from '../contexts/LanguageContext';
 import { isTauriEnv } from '../lib/powershell';
 import type { InstallEnvironmentInfo, SelfUpdateStage, UpdateProgressEvent } from '../types';
 
-export const CURRENT_VERSION = '1.16.4';
+export const CURRENT_VERSION = '1.16.6';
 export const GITHUB_OWNER = 'ahbiyout-all';
 export const GITHUB_REPO = 'IpName2';
 export const GITHUB_REPO_URL = `https://github.com/${GITHUB_OWNER}/${GITHUB_REPO}`;
@@ -262,22 +262,31 @@ export function useGitHubUpdate(
           });
           if (p.stage === 'downloading') setUpdateStage('downloading');
           else if (p.stage === 'verifying') setUpdateStage('verifying');
-          else if (p.stage === 'installing') setUpdateStage('installing');
-          else if (p.stage === 'relaunching') setUpdateStage('relaunching');
+          else if (p.stage === 'installing') {
+            setUpdateStage('installing');
+            safeStorage.setItem(LAST_SELF_UPDATED_VER_KEY, rawRelease.version);
+            safeStorage.setItem(LAST_SELF_UPDATED_AT_KEY, String(Date.now()));
+          } else if (p.stage === 'relaunching') {
+            setUpdateStage('relaunching');
+            safeStorage.setItem(LAST_SELF_UPDATED_VER_KEY, rawRelease.version);
+            safeStorage.setItem(LAST_SELF_UPDATED_AT_KEY, String(Date.now()));
+          }
         });
 
         if (!isMountedRef.current || updateGenRef.current !== myGen) return;
-
-        safeStorage.setItem(LAST_SELF_UPDATED_VER_KEY, rawRelease.version);
-        safeStorage.setItem(LAST_SELF_UPDATED_AT_KEY, String(Date.now()));
 
         await invoke('perform_self_update', {
           downloadUrl: targetAsset.url,
           targetVersion: rawRelease.version,
           assetKind: targetAsset.kind
         });
+
+        safeStorage.setItem(LAST_SELF_UPDATED_VER_KEY, rawRelease.version);
+        safeStorage.setItem(LAST_SELF_UPDATED_AT_KEY, String(Date.now()));
       } catch (err: any) {
         if (!isMountedRef.current || updateGenRef.current !== myGen) return;
+        safeStorage.removeItem(LAST_SELF_UPDATED_VER_KEY);
+        safeStorage.removeItem(LAST_SELF_UPDATED_AT_KEY);
         const errMsg = typeof err === 'string' ? err : err?.message || String(err);
         if (errMsg === 'UPDATE_CANCELLED') {
           setUpdateStage('idle');
@@ -322,6 +331,8 @@ export function useGitHubUpdate(
     isUpdatingRef.current = false;
     setUpdateStage('idle');
     setUpdateError(null);
+    safeStorage.removeItem(LAST_SELF_UPDATED_VER_KEY);
+    safeStorage.removeItem(LAST_SELF_UPDATED_AT_KEY);
     if (wasUpdating && isTauriEnv()) {
       try {
         const { invoke } = await import('@tauri-apps/api/core');

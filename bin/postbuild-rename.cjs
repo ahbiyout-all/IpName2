@@ -28,7 +28,7 @@ function getLatestVersion() {
     }
   }
 
-  return '1.16.4';
+  return '1.16.6';
 }
 
 function getTauriProductName() {

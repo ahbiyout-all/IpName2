@@ -444,7 +444,7 @@ const AppContent: React.FC = () => {
                       <Network size={12} className={isSelected ? 'text-primary-foreground' : 'text-emerald-500'} />
                     )}
                     <span className="truncate max-w-[100px]" title={adapter.name}>{adapter.name}</span>
-                    <span className={`text-[8px] px-1 py-0.2 rounded font-extrabold shrink-0 ${
+                    <span className={`text-[8px] px-1 py-0.5 rounded font-extrabold shrink-0 ${
                       isSelected
                         ? 'bg-white/20 text-white'
                         : isVirtual

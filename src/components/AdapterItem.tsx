@@ -676,21 +676,15 @@ export const AdapterItem = memo(({ adapter, isSaving, onUpdate, onSave, onReques
         </div>
       )}
 
-      <div className={`grid grid-cols-3 gap-2 transition-all duration-300 ${
-        !adapter.isEnabled && !adapter.isDhcp
-          ? 'opacity-75 pointer-events-none'
-          : adapter.isDhcp || !adapter.isEnabled
-          ? 'opacity-40 grayscale pointer-events-none'
-          : 'opacity-100'
-      }`}>
-        <div>
+      <div className="grid grid-cols-3 gap-2">
+        <div className={`transition-all duration-300 ${adapter.isDhcp || !adapter.isEnabled ? 'opacity-40 grayscale pointer-events-none' : 'opacity-100'}`}>
           <div className="flex items-center justify-between mb-0.5">
             <label className="text-[9px] font-bold text-text-muted uppercase block">{t('ipAddress')} ({t('primaryIp')})</label>
             <button
               type="button"
               onClick={handleCheckConflict}
               disabled={!adapter.ipAddress || isCheckingConflict || adapter.isDhcp || !adapter.isEnabled || isSaving}
-              className={`inline-flex items-center gap-1 text-[8px] font-semibold px-1 py-0.2 rounded transition-all cursor-pointer ${
+              className={`inline-flex items-center gap-1 text-[8px] font-semibold px-1 py-0.5 rounded transition-all cursor-pointer ${
                 primaryConflict?.isConflict 
                   ? 'bg-red-500/10 text-red-500 border border-red-500/30'
                   : primaryConflict && !primaryConflict.isConflict
@@ -730,7 +724,7 @@ export const AdapterItem = memo(({ adapter, isSaving, onUpdate, onSave, onReques
             </p>
           )}
         </div>
-        <div>
+        <div className={`transition-all duration-300 ${adapter.isDhcp || !adapter.isEnabled ? 'opacity-40 grayscale pointer-events-none' : 'opacity-100'}`}>
           <label className="text-[9px] font-bold text-text-muted uppercase mb-0.5 block">{t('subnetMask')}</label>
           <SubnetMaskSelector 
             value={adapter.subnetMask}
@@ -739,7 +733,7 @@ export const AdapterItem = memo(({ adapter, isSaving, onUpdate, onSave, onReques
             placeholder="255.255.255.0"
           />
         </div>
-        <div>
+        <div className={`transition-all duration-300 ${adapter.isDhcp || !adapter.isEnabled ? 'opacity-40 grayscale pointer-events-none' : 'opacity-100'}`}>
           <label className="text-[9px] font-bold text-text-muted uppercase mb-0.5 block">{t('gateway')}</label>
           <input 
             type="text" 
@@ -751,7 +745,7 @@ export const AdapterItem = memo(({ adapter, isSaving, onUpdate, onSave, onReques
             spellCheck={false}
           />
         </div>
-        <div>
+        <div className={`transition-all duration-300 ${adapter.isDhcp || !adapter.isEnabled ? 'opacity-40 grayscale pointer-events-none' : 'opacity-100'}`}>
           <label className="text-[9px] font-bold text-text-muted uppercase mb-0.5 block">{t('primaryDns')}</label>
           <input 
             type="text" 
@@ -763,7 +757,7 @@ export const AdapterItem = memo(({ adapter, isSaving, onUpdate, onSave, onReques
             spellCheck={false}
           />
         </div>
-        <div>
+        <div className={`transition-all duration-300 ${adapter.isDhcp || !adapter.isEnabled ? 'opacity-40 grayscale pointer-events-none' : 'opacity-100'}`}>
           <label className="text-[9px] font-bold text-text-muted uppercase mb-0.5 block">{t('secondaryDns')}</label>
           <input 
             type="text" 
@@ -803,7 +797,7 @@ export const AdapterItem = memo(({ adapter, isSaving, onUpdate, onSave, onReques
                 {t('additionalIps')}
               </span>
               {adapter.additionalIps && adapter.additionalIps.length > 0 && (
-                <span className="text-[9px] px-1.5 py-0.2 rounded-full font-bold bg-primary/10 text-primary border border-primary/20">
+                <span className="text-[9px] px-1.5 py-0.5 rounded-full font-bold bg-primary/10 text-primary border border-primary/20">
                   {adapter.additionalIps.length}
                 </span>
               )}
@@ -835,7 +829,7 @@ export const AdapterItem = memo(({ adapter, isSaving, onUpdate, onSave, onReques
                   >
                     <div className="flex items-center justify-between gap-1">
                       <div className="flex items-center gap-1.5 shrink-0 min-w-0">
-                        <span className="text-[9px] font-bold px-1.5 py-0.2 rounded bg-primary/15 text-primary border border-primary/20 whitespace-nowrap shrink-0">
+                        <span className="text-[9px] font-bold px-1.5 py-0.5 rounded bg-primary/15 text-primary border border-primary/20 whitespace-nowrap shrink-0">
                           {t('secondaryIp')} #{idx + 1}
                         </span>
                         <button

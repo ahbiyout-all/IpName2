@@ -1,6 +1,6 @@
 # IpName2 문서 허브 (Documentation Hub)
 
-본 디렉터리(`/docs`)는 **AhBiYout IpName2 (v1.16.4)** 데스크톱 애플리케이션의 개발, 아키텍처, 순수 창작 DLL, 버전 관리, 패치 노트 및 GitHub 배포 파이프라인을 체계적으로 관리하는 공식 문서 모음입니다.
+본 디렉터리(`/docs`)는 **AhBiYout IpName2 (v1.16.6)** 데스크톱 애플리케이션의 개발, 아키텍처, 순수 창작 DLL, 버전 관리, 패치 노트 및 GitHub 배포 파이프라인을 체계적으로 관리하는 공식 문서 모음입니다.
 
 ---
 
@@ -12,10 +12,10 @@
 | **[BLOGGER_POST.md](./BLOGGER_POST.md)** | 구글 블로거 공식 배포 소개 글 | 공식 블로그([AhBiYout Vibe](https://ahbiyoutvibe.blogspot.com/)) 발행용 `[작성 모드 (서식 있는 텍스트)]` 본문 및 `[HTML 편집 모드]` 완성형 소스 코드 |
 | **[UPDATE_WORK_INSTRUCTION.md](./UPDATE_WORK_INSTRUCTION.md)** | 타 IP Name 앱 업데이트 작업 지시서 | 다른 AI 및 프로젝트에 즉시 전달 가능한 8대 핵심 원칙 통합 프롬프트, 모듈별 구현 코드, 53종 핵심 파일 검증표 |
 | **[DEVELOPMENT.md](./DEVELOPMENT.md)** | 개발 및 빌드 가이드 | 환경 설정, 빌드 스크립트(`build.bat`/`ps1`), 데스크톱 규격(650x920), 포트(3030), 4개 국어 자동 감지·동적 스크립트 주석, 셀프 교체·자동 재실행 업데이터, Inno Setup 6단계 인스톨러 & 프로그램 추가/제거 등록 |
-| **[PATCH_NOTES.md](./PATCH_NOTES.md)** | 버전별 패치 노트 | Semantic Versioning 기준 최신 `v1.16.4` 라이선스 정의 감사·4개 국어 다국어 고지 UI/문서 개편, `v1.16.3` 보조 IP `SkipAsSource` 기본 보호·OS 상태 동기화, 10차 자아성찰 결함 수정, 어댑터별 `IPv6 사용/해제(ms_tcpip6)` 원클릭 토글, 비활성 랜카드 Win32/WMI 이중 탐지, 공식 GitHub 저장소(`ahbiyout-all/IpName2`) 및 공식 채널(`www.cisnet.co.kr`) 동기화 |
+| **[PATCH_NOTES.md](./PATCH_NOTES.md)** | 버전별 패치 노트 | Semantic Versioning 기준 최신 `v1.16.6` 11차 자아성찰(PowerShell `Invoke-NetStep` 오류 검출·서브넷 포커스 트랩·MAC 복사·업데이터 락아웃 해소), `v1.16.5` Fluent 아이콘·PNG 복구, `v1.16.4` 다국어 라이선스, `v1.16.3` 보조 IP `SkipAsSource` 보호, 어댑터별 `IPv6 사용/해제(ms_tcpip6)` 토글, 비활성 랜카드 이중 탐지, 공식 GitHub 저장소(`ahbiyout-all/IpName2`) 동기화 |
 | **[ARCHITECTURE.md](./ARCHITECTURE.md)** | 시스템 아키텍처 명세서 | Rust Tauri Backend (`updater.rs`), Win32 Native C++ API (`SetupAPI`/`CfgMgr32`), 순수 창작 DLL(`ipname_core.dll`), 셀프 교체·자동 재실행 업데이트 파이프라인, `LanguageContext` 다국어 파이프라인 |
 | **[DLL_SPECIFICATION.md](./DLL_SPECIFICATION.md)** | 순수 창작 DLL 명세서 | `ipname_core.dll` C-ABI 규격, 물리/가상 어댑터 정밀 판별(`IpName_DistinguishAdapter`), Layer-2 ARP IP 충돌 감지(`SendARP`), 넌블로킹 TCP 포트 진단(`SO_ERROR` 검증), 서브넷 비트 연산기, 기존 시스템 DLL 감사 보고서 |
-| **[ROADMAP.md](./ROADMAP.md)** | 기술 로드맵 & 작업 이력 | 프로젝트 마일스톤, 아키텍처 업그레이드 및 전 계층 감사·검증 완료 기록 (`ROADMAP-001` ~ `ROADMAP-042`) |
+| **[ROADMAP.md](./ROADMAP.md)** | 기술 로드맵 & 작업 이력 | 프로젝트 마일스톤, 아키텍처 업그레이드 및 전 계층 감사·검증 완료 기록 (`ROADMAP-001` ~ `ROADMAP-044`) |
 | **[VERSIONING_POLICY.md](./VERSIONING_POLICY.md)** | 버전 관리 및 기록 정책 | **MAJOR.MINOR.PATCH** 3단계 버전 관리 원칙, 버전 삼중 동기화(Triple Lockstep), 다단 동적 버전 자동 추출 및 특이점 기록 규칙 |
 | **[LICENSE_NOTICE.md](./LICENSE_NOTICE.md)** | 다국어 라이선스 고지서 | 4개 국어(KO/EN/JA/ZH) 사용 조건·MIT 요약, 감사 완료 12종 컴포넌트 목록(`Tauri`/`React`/`windows-sys`/`Serde`/`IpNameCore` 등) 및 MIT License 전문 |
 

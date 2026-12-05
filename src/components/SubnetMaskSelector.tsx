@@ -41,6 +41,7 @@ export const SubnetMaskSelector: React.FC<SubnetMaskSelectorProps> = memo(({
   const [isOpen, setIsOpen] = useState(false);
   const containerRef = useRef<HTMLDivElement>(null);
   const inputRef = useRef<HTMLInputElement>(null);
+  const suppressNextFocusOpenRef = useRef(false);
 
   // Close dropdown on outside click
   useEffect(() => {
@@ -72,6 +73,7 @@ export const SubnetMaskSelector: React.FC<SubnetMaskSelectorProps> = memo(({
   const handleSelect = (mask: string) => {
     onChange(mask);
     setIsOpen(false);
+    suppressNextFocusOpenRef.current = true;
     inputRef.current?.focus();
   };
 
@@ -84,7 +86,13 @@ export const SubnetMaskSelector: React.FC<SubnetMaskSelectorProps> = memo(({
           value={value}
           onChange={(e) => onChange(e.target.value)}
           onClick={() => !disabled && setIsOpen(true)}
-          onFocus={() => !disabled && setIsOpen(true)}
+          onFocus={() => {
+            if (suppressNextFocusOpenRef.current) {
+              suppressNextFocusOpenRef.current = false;
+              return;
+            }
+            if (!disabled) setIsOpen(true);
+          }}
           disabled={disabled}
           className="input-field font-mono py-1 pl-2 pr-7 text-[10px] w-full"
           placeholder={placeholder}
@@ -141,7 +149,7 @@ export const SubnetMaskSelector: React.FC<SubnetMaskSelectorProps> = memo(({
                 >
                   <div className="flex items-center gap-1.5 min-w-0">
                     <span className="font-mono text-[11px]">{preset.mask}</span>
-                    <span className="text-[9px] px-1 py-0.2 bg-primary/10 text-primary rounded font-mono font-semibold">
+                    <span className="text-[9px] px-1 py-0.5 bg-primary/10 text-primary rounded font-mono font-semibold">
                       {preset.cidr}
                     </span>
                   </div>

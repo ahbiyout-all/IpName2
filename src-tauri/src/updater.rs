@@ -547,7 +547,9 @@ try {
     })?;
     if meta.len() < 102_400 {
         let _ = fs::remove_dir_all(&stage_dir);
-        return Err(format!("Downloaded update file is too small ({} bytes).", meta.len()));
+        let msg = format!("Downloaded update file is too small ({} bytes).", meta.len());
+        emit_progress(app, "error", last_downloaded, last_total, 0, &msg);
+        return Err(msg);
     }
 
     let mut header = [0u8; 2];
@@ -568,7 +570,9 @@ try {
     };
     if !valid_magic {
         let _ = fs::remove_dir_all(&stage_dir);
-        return Err("Downloaded artifact failed PE/ZIP signature verification.".to_string());
+        let msg = "Downloaded artifact failed PE/ZIP signature verification.".to_string();
+        emit_progress(app, "error", last_downloaded, last_total, 0, &msg);
+        return Err(msg);
     }
 
     fs::rename(&part_path, &staged_path).map_err(|e| {
@@ -655,6 +659,9 @@ try {
     }
     $resolved = $candidates | Where-Object { $_ -and (Test-Path -LiteralPath $_) } | Select-Object -First 1
     if ($resolved) { $launchExe = $resolved }
+    if ($setupProc -and ($setupProc.ExitCode -ne 0) -and ($setupProc.ExitCode -ne 3010)) {
+      throw "Installer exited with code $($setupProc.ExitCode)."
+    }
   } elseif ($mode -eq 'portable-bundle') {
     $extractDir = Join-Path $stageDir 'extracted'
     if (Test-Path -LiteralPath $extractDir) { Remove-Item -LiteralPath $extractDir -Recurse -Force }

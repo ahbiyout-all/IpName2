@@ -75,6 +75,8 @@
   - 10차 자아성찰 및 심층 감사(업데이터·리얼 IP 훅 Ref 안정화 및 중복 API 재요청 차단, `updater.rs` URL 호스트·사전 취소·번들 교체 검증, 미연결 고정 IP 게이트웨이/DNS 보완·`{GUID}` 정규화, C99 `IpName_CheckTcpPort` `SO_ERROR` 검증 및 `build.rs` `static_vc_runtime(true)` 정렬, `/docs` 전체 동기화) (v1.16.2)
   - 다중(보조) IP 추가 시 인터넷 끊김 방지를 위한 `netsh ... skipassource=true` 기본 적용, `Get-NetIPAddress.SkipAsSource` OS 실상태 실시간 동기화 및 보조 IP별 `[발신 제외 ON / 발신 허용 OFF]` 토글 칩 도입 (v1.16.3)
   - 라이선스 정의 전수 감사·구버전 잔재 문구 정리, 12종 컴포넌트 목록 완성, 인앱 MIT 요약/전문 뷰어 및 `docs/LICENSE_NOTICE.md` 4개 국어(KO/EN/JA/ZH) 다국어 적용·인스톨러 일본어 언어팩 추가 (v1.16.4)
+  - Windows 11 Fluent 글래스 신규 `IpName2` 앱 아이콘(시안 A) 적용, 멀티 해상도 `.ico`/`favicon.ico` 재생성 및 손상되었던 `src-tauri/icons/*.png` 14종 헤더 전면 복구 (v1.16.5)
+  - 11차 자아성찰 및 심층 감사(`Invoke-NetStep` `netsh` 종료 코드 검증·작업 그룹 단독 저장, `SubnetMaskSelector` 포커스 트랩 및 DHCP MAC 복사 복구, 업데이터 오류 이벤트·조기 잠금 해제·`$setupProc.ExitCode` 검증, `useRealIp` 캐시 타임스탬프, Rust/C99 하이픈 MAC OUI 정규화 및 `/docs` 전수 동기화) (v1.16.6)
   - 배치 스크립트 특수문자(`&`) 구문 오류 방지 및 CMD 중첩 괄호 파싱 결함 해결
 
 ---

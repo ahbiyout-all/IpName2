@@ -1214,25 +1214,27 @@ try {
       let nameChanged = false;
       if (originalSystemInfo) {
         const trimmedName = (systemInfo.computerName || '').trim();
+        const origName = (originalSystemInfo.computerName || '').trim();
         const trimmedWorkgroup = (systemInfo.workgroup || '').trim();
+        const origWorkgroup = (originalSystemInfo.workgroup || '').trim();
+        const isNameModified = trimmedName !== origName;
 
-        if (trimmedName.length === 0 || trimmedName.length > 15) {
+        if (trimmedName.length === 0 || (isNameModified && trimmedName.length > 15)) {
           showToast(t('invalidComputerNameLength'), 'error');
-          setIsSaving(false);
           return;
         }
-        if (/[\\/:\*\?"<>\|+=;,\s]/.test(trimmedName)) {
-          showToast(t('invalidComputerName'), 'error');
-          setIsSaving(false);
-          return;
-        }
-        if (/^[-.]|[-.]$/.test(trimmedName)) {
-          showToast(t('invalidComputerNameEdge'), 'error');
-          setIsSaving(false);
-          return;
+        if (isNameModified) {
+          if (/[\\/:\*\?"<>\|+=;,\s]/.test(trimmedName)) {
+            showToast(t('invalidComputerName'), 'error');
+            return;
+          }
+          if (/^[-.]|[-.]$/.test(trimmedName)) {
+            showToast(t('invalidComputerNameEdge'), 'error');
+            return;
+          }
         }
 
-        if (trimmedWorkgroup !== (originalSystemInfo.workgroup || '').trim()) {
+        if (trimmedWorkgroup !== origWorkgroup) {
           if (
             trimmedWorkgroup.length === 0 ||
             trimmedWorkgroup.length > 15 ||
@@ -1240,14 +1242,13 @@ try {
             /^[-.]|[-.]$/.test(trimmedWorkgroup)
           ) {
             showToast(t('invalidWorkgroup'), 'error');
-            setIsSaving(false);
             return;
           }
           script += `${comments.workgroupCmd}\nAdd-Computer -WorkgroupName "${escapePsDoubleQuoted(trimmedWorkgroup)}" -Force\n`;
           requiresRestart = true;
         }
 
-        if (trimmedName !== (originalSystemInfo.computerName || '').trim()) {
+        if (isNameModified) {
           script += `${comments.renameCmd}\nRename-Computer -NewName "${escapePsDoubleQuoted(trimmedName)}" -Force\n`;
           requiresRestart = true;
           nameChanged = true;
@@ -1256,7 +1257,6 @@ try {
 
       if (!script) {
         showToast(t('saveSuccess'), 'success');
-        setIsSaving(false);
         return;
       }
 
@@ -1297,7 +1297,12 @@ try {
         // Web Preview Mock
         console.log("Mock saveSystemInfo executed with script:", wrappedScript);
         dirtySystemRef.current = false;
-        const nextInfo = { ...systemInfo };
+        const nextInfo = {
+          ...systemInfo,
+          computerName: (systemInfo.computerName || '').trim(),
+          workgroup: (systemInfo.workgroup || '').trim()
+        };
+        setSystemInfo(nextInfo);
         setOriginalSystemInfo(nextInfo);
         saveStartupSnapshot(nextInfo, adaptersRef.current);
         if (requiresRestart) {
@@ -1413,11 +1418,11 @@ try {
           }
 
           if (adapter.isDhcp) {
-            script += `${comments.dhcpCmd}\nnetsh interface ipv4 set address name="${safeAdapterName}" source=dhcp\n`;
-            script += `netsh interface ipv4 set dns name="${safeAdapterName}" source=dhcp\n`;
+            script += `${comments.dhcpCmd}\nInvoke-NetStep { netsh interface ipv4 set address name="${safeAdapterName}" source=dhcp }\n`;
+            script += `Invoke-NetStep { netsh interface ipv4 set dns name="${safeAdapterName}" source=dhcp }\n`;
           } else {
             const gw = gateway ? ` gateway=${gateway}` : '';
-            script += `${comments.primaryIpCmd}\nnetsh interface ipv4 set address name="${safeAdapterName}" source=static address=${primaryIp} mask=${subnetMask}${gw}\n`;
+            script += `${comments.primaryIpCmd}\nInvoke-NetStep { netsh interface ipv4 set address name="${safeAdapterName}" source=static address=${primaryIp} mask=${subnetMask}${gw} }\n`;
             
             // Add secondary / multiple IP addresses (SkipAsSource=true by default to protect Primary IP internet routing)
             if (adapter.additionalIps && adapter.additionalIps.length > 0) {
@@ -1428,20 +1433,20 @@ try {
                   const isProtected = sec.skipAsSource !== false;
                   const skipFlag = isProtected ? 'skipassource=true' : 'skipassource=false';
                   const secComment = isProtected ? comments.secondaryIpProtectedCmd : comments.secondaryIpCmd;
-                  script += `${secComment}\nnetsh interface ipv4 add address name="${safeAdapterName}" address=${secIp} mask=${secMask} ${skipFlag}\n`;
+                  script += `${secComment}\nInvoke-NetStep { netsh interface ipv4 add address name="${safeAdapterName}" address=${secIp} mask=${secMask} ${skipFlag} }\n`;
                 }
               }
             }
 
             if (dns1) {
-              script += `${comments.dnsStaticCmd}\nnetsh interface ipv4 set dns name="${safeAdapterName}" source=static address=${dns1} validate=no\n`;
+              script += `${comments.dnsStaticCmd}\nInvoke-NetStep { netsh interface ipv4 set dns name="${safeAdapterName}" source=static address=${dns1} validate=no }\n`;
               if (dns2 && dns2 !== dns1) {
-                script += `netsh interface ipv4 add dns name="${safeAdapterName}" address=${dns2} index=2 validate=no\n`;
+                script += `Invoke-NetStep { netsh interface ipv4 add dns name="${safeAdapterName}" address=${dns2} index=2 validate=no }\n`;
               }
             } else if (dns2) {
-              script += `${comments.dnsStaticCmd}\nnetsh interface ipv4 set dns name="${safeAdapterName}" source=static address=${dns2} validate=no\n`;
+              script += `${comments.dnsStaticCmd}\nInvoke-NetStep { netsh interface ipv4 set dns name="${safeAdapterName}" source=static address=${dns2} validate=no }\n`;
             } else {
-              script += `${comments.dnsDhcpCmd}\nnetsh interface ipv4 set dns name="${safeAdapterName}" source=dhcp\n`;
+              script += `${comments.dnsDhcpCmd}\nInvoke-NetStep { netsh interface ipv4 set dns name="${safeAdapterName}" source=dhcp }\n`;
             }
           }
         }
@@ -1449,17 +1454,23 @@ try {
 
       if (!script) {
         showToast(t('saveSuccess'), 'success');
-        setIsSaving(false);
         return;
       }
 
       const wrappedScript = `
         $ErrorActionPreference = 'Stop';
+        function Invoke-NetStep([scriptblock]$Step) {
+          $global:LASTEXITCODE = 0
+          $stepOut = & $Step 2>&1
+          if ($LASTEXITCODE -ne 0) {
+            $msg = ($stepOut | Out-String).Trim()
+            if (-not $msg) { $msg = "netsh exited with code $LASTEXITCODE" }
+            throw $msg
+          }
+        }
         try {
-          & {
-            ${comments.netHeader}
-            ${script}
-          } 2>&1 | Out-Null
+          ${comments.netHeader}
+          ${script}
           exit 0
         } catch {
           Write-Error $_

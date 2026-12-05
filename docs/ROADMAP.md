@@ -467,3 +467,27 @@ This document tracks high-priority features, reliability fixes, and architecture
   2. Align the audited 12-component inventory (`IpNameCore Native DLL`, `Tauri & Plugins`, `React`, `Tailwind CSS`, `Lucide React`, `Motion`, `Serde & Serde JSON`, `windows-sys`, `base64 & log`, `Vite`, `TypeScript`, `Jimp`) across `Footer.tsx` and multilingual `docs/LICENSE_NOTICE.md`.
   3. Add stock Inno Setup 6 `Languages\Japanese.isl` and Japanese `[CustomMessages]` to `installer/setup.iss`, and synchronize PATCH version `1.16.4` across all 10 lockstep targets, multilingual READMEs, and `/docs/*`.
 - **Validation**: Triple Lockstep version `1.16.4` synchronized across all 10 targets; 6-stage `verify-core-files.cjs` (53 core files), 4-language parity, `compile_applet`, and `lint_applet` verified.
+
+#### [ROADMAP-043] Windows 11 Fluent Glass App Icon Refresh & Tauri Icon Asset Integrity Repair (v1.16.5)
+- **Priority**: P2
+- **Status**: VERIFIED
+- **Target Files**: `IpName2.png`, `app-icon.png`, `IpName2.ico`, `public/favicon.ico`, `src-tauri/icons/*`, `README*.md`, `docs/*`
+- **Description**: Replace legacy app icons with the newly designed Windows 11 Fluent modern glass cobalt squircle icon featuring a 3-node network emblem and frosted `IpName2` nameplate (Concept A), rebuild transparent PNGs and multi-resolution ICO/favicon assets, and repair corrupted PNG magic headers across all 14 `src-tauri/icons/*.png` size variants.
+- **Acceptance Criteria**:
+  1. Flood-fill and anti-aliased defringe transparent master artwork into `512x512` RGBA PNGs (`IpName2.png`, `app-icon.png`, `src-tauri/icons/icon.png`).
+  2. Regenerate all 14 valid RGBA PNG icon dimensions (`32x32.png` through `Square310x310Logo.png` and `StoreLogo.png`) with clean `89 50 4E 47` PNG signatures, write multi-size (`16/32/48/128`) 32-bit DIB `IpName2.ico` + `public/favicon.ico`, and run `node fix-icon.cjs` for `rc.exe`-compatible `src-tauri/icons/icon.ico`.
+  3. Clean temporary preview assets and synchronize PATCH version `1.16.5` across all 10 lockstep targets, multilingual READMEs, and `/docs/*`.
+- **Validation**: All 15 `src-tauri/icons/*.png` assets verified readable via Jimp with transparent corners; Triple Lockstep version `1.16.5` synchronized across all 10 targets; 6-stage `verify-core-files.cjs` (53 core files), `compile_applet`, and `lint_applet` verified.
+
+#### [ROADMAP-044] Round 11 Self-Reflection & Deep Audit: PowerShell Netsh Exit Propagation, SubnetMask Focus Guard, Updater Failure Recovery & Hyphenated MAC Normalization (v1.16.6)
+- **Priority**: P1
+- **Status**: VERIFIED
+- **Target Files**: `src/hooks/{useSystemConfig,useGitHubUpdate,useRealIp}.ts`, `src/components/{SubnetMaskSelector,AdapterItem,Footer,RealIpSection}.tsx`, `src/App.tsx`, `src-tauri/src/{updater,windows_native}.rs`, `native/ipname_core/src/ipname_core.c`, `bin/postbuild-rename.cjs`, `build.bat`, `docs/*`, `README*.md`
+- **Description**: Execute Round 11 Self-Reflection & Deep Audit resolving silent `netsh.exe` failures swallowed by PowerShell `Out-Null`, workgroup-only saves blocked by >15-char unchanged computer names, `SubnetMaskSelector` dropdown focus re-open trap, unclickable MAC `CopyButton` in DHCP/disabled modes, invalid `py-0.2` Tailwind spacing tokens, premature self-update version lockout on failure, stale `useRealIp` `cacheTimestampRef`, missing `"error"` progress event & `$setupProc.ExitCode` verification in `updater.rs`, and hyphenated MAC OUI normalization parity across Rust and C99.
+- **Acceptance Criteria**:
+  1. Wrap `netsh interface ipv4 ...` invocations in `Invoke-NetStep` checking `$LASTEXITCODE` explicitly in `useSystemConfig.ts`, and gate NetBIOS 15-char validation on `isNameModified` (`trimmedName !== origName`).
+  2. Guard `SubnetMaskSelector.tsx` `handleSelect` focus restoration with `suppressNextFocusOpenRef`, isolate `pointer-events-none` away from the MAC copy slot in `AdapterItem.tsx`, and normalize `py-0.2` -> `py-0.5` across UI components.
+  3. Record `LAST_SELF_UPDATED_VER_KEY` only upon `installing`/`relaunching` progress (clearing on cancel/error) in `useGitHubUpdate.ts`, refresh `cacheTimestampRef` on live fetch in `useRealIp.ts`, and emit `"error"` progress + verify `$setupProc.ExitCode` in `updater.rs`.
+  4. Normalize hyphenated MAC strings in `windows_native.rs` (`is_hypervisor_mac_oui`) and `ipname_core.c` (`mac_oui_matches`), align `1.16.6` across build scripts/10 lockstep targets/4-language READMEs/`docs/*`, and verify `verify-core-files.cjs --clean`, `compile_applet`, and `lint_applet`.
+- **Validation**: 4-language (`ko/en/ja/zh`) 258-key translation parity verified; Triple Lockstep version `1.16.6` synchronized across all 10 targets; 6-stage `verify-core-files.cjs` (53 core files), `compile_applet`, and `lint_applet` verified.
+

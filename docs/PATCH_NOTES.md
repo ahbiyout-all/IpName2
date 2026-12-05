@@ -2,6 +2,22 @@
 
 본 문서는 **AhBiYout IpName2**의 버전별 업데이트 및 버그 수정 내역을 기록합니다.
 
+## [v1.16.3] - 2026-12-04
+
+### 1. 보조 IP 추가 시 인터넷 끊김 방지를 위한 `SkipAsSource` 기본 보호 및 개별 토글 제어 탑재 (`useSystemConfig.ts`, `AdapterItem.tsx`, `types.ts`, `translations.ts`)
+* **보조 IP `netsh ... skipassource=true` 기본 적용 (`src/hooks/useSystemConfig.ts`)**:
+  - 기존 코드가 다중 보조 IP 등록 시 `netsh interface ipv4 add address ...` 명령에 `skipassource` 옵션을 생략하여 Windows(RFC 6724 발신 주소 선택 규칙)가 외부 인터넷 통신(`0.0.0.0/0`)의 출발지 IP를 기본(메인) IP 대신 보조 IP로 잘못 선택해 인터넷이 끊기던 원인을 해결했습니다.
+  - 이제 보조 IP 추가 및 저장 시 기본적으로 `skipassource=true`를 적용하여 외부 인터넷 발신 트래픽은 항상 게이트웨이 대역의 **기본(메인) IP**로 유지되며, 보조 IP는 수신 대기·동일 서브넷 통신·명시적 바인딩 전용으로 안전하게 격리됩니다.
+* **Windows OS 실상태(`Get-NetIPAddress.SkipAsSource`) 실시간 동기화 & 정렬 보존 (`src/hooks/useSystemConfig.ts`, `src/types.ts`)**:
+  - `SecondaryIp` 타입에 `skipAsSource?: boolean` 필드를 추가하고, `sortAdaptersAndEnforcePrimaryIp` 재정렬 시에도 각 IP의 `skipAsSource` 속성이 손실되지 않도록 보완했습니다.
+  - Phase 2 백그라운드 PowerShell 이중 조회(`psDualScript`)에 `Get-NetIPAddress -AddressFamily IPv4` 질의를 추가해 현재 OS에 등록된 보조 IP별 실제 `SkipAsSource` 상태를 실시간 동기화합니다(이전 버전에서 `SkipAsSource=False`로 등록된 보조 IP도 즉시 식별 가능).
+* **보조 IP별 `[발신 제외 ON / 발신 허용 OFF]` 원클릭 전환 칩 & 4개 국어 지원 (`src/components/AdapterItem.tsx`, `src/i18n/translations.ts`)**:
+  - `650x920` 단일 화면 높이를 유지한 채 각 보조 IP 헤더 좌측에 `[발신 제외 ON]`(녹색) / `[발신 허용 OFF]`(주황색) 원클릭 토글 배지를 배치했습니다. 다른 대역의 무바인딩 테스트 등 필요한 경우에만 선택적으로 `skipassource=false`를 허용할 수 있으며, 4개 국어(`ko/en/ja/zh`) UI·툴팁·PowerShell 주석 대칭을 완비했습니다.
+* **버전 삼중 동기화 (`v1.16.3`) 및 `/docs` 전수 갱신**:
+  - Semantic Versioning **PATCH** 승급(`1.16.2` ➔ `1.16.3`)을 적용해 10지점 버전 락스텝, 다국어 README 4종, `ROADMAP-041` 및 `/docs/` 기술 문서 전체를 최신 상태로 동기화했습니다.
+
+---
+
 ## [v1.16.2] - 2026-12-01
 
 ### 1. 10차 자아성찰(Self-Reflection & Deep Audit) 전 계층 결함 수정 및 문서 정합성 강화

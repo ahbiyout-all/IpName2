@@ -17,6 +17,7 @@ interface ScriptComments {
   dhcpCmd: string;
   primaryIpCmd: string;
   secondaryIpCmd: string;
+  secondaryIpProtectedCmd: string;
   dnsStaticCmd: string;
   dnsDhcpCmd: string;
   toggleHeader: string;
@@ -35,6 +36,7 @@ const SCRIPT_COMMENTS: Record<Language, ScriptComments> = {
     dhcpCmd: '# IP 및 DNS 자동 할당(DHCP) 구성',
     primaryIpCmd: '# 기본(메인) 고정 IPv4 주소 설정',
     secondaryIpCmd: '# 다중(보조) IPv4 주소 추가',
+    secondaryIpProtectedCmd: '# 다중(보조) IPv4 주소 추가 (SkipAsSource=True: 인터넷 발신 IP 고정 보호)',
     dnsStaticCmd: '# 고정 DNS 서버 설정',
     dnsDhcpCmd: '# DNS 서버 자동 할당(DHCP) 설정',
     toggleHeader: '# IpName2 네트워크 어댑터 전원 제어 스크립트',
@@ -51,6 +53,7 @@ const SCRIPT_COMMENTS: Record<Language, ScriptComments> = {
     dhcpCmd: '# Configure DHCP for IP & DNS',
     primaryIpCmd: '# Configure Primary Static IPv4 Address',
     secondaryIpCmd: '# Add Secondary IPv4 Address',
+    secondaryIpProtectedCmd: '# Add Secondary IPv4 Address (SkipAsSource=True: Preserve Main IP for Outbound)',
     dnsStaticCmd: '# Configure Static DNS Servers',
     dnsDhcpCmd: '# Configure DHCP DNS Servers',
     toggleHeader: '# IpName2 Network Adapter Power Control Script',
@@ -67,6 +70,7 @@ const SCRIPT_COMMENTS: Record<Language, ScriptComments> = {
     dhcpCmd: '# IPおよびDNSの自動取得(DHCP)設定',
     primaryIpCmd: '# メイン固定IPv4アドレス設定',
     secondaryIpCmd: '# 追加(セカンダリ)IPv4アドレス設定',
+    secondaryIpProtectedCmd: '# 追加(セカンダリ)IPv4アドレス設定 (SkipAsSource=True: 発信IP固定保護)',
     dnsStaticCmd: '# 固定DNSサーバー設定',
     dnsDhcpCmd: '# DNSサーバー自動取得(DHCP)設定',
     toggleHeader: '# IpName2 ネットワークアダプター電源制御スクリプト',
@@ -83,6 +87,7 @@ const SCRIPT_COMMENTS: Record<Language, ScriptComments> = {
     dhcpCmd: '# 配置自动获取 IP 与 DNS (DHCP)',
     primaryIpCmd: '# 配置主静态 IPv4 地址',
     secondaryIpCmd: '# 添加辅助 IPv4 地址',
+    secondaryIpProtectedCmd: '# 添加辅助 IPv4 地址 (SkipAsSource=True: 保护主 IP 避免出站断网)',
     dnsStaticCmd: '# 配置静态 DNS 服务器',
     dnsDhcpCmd: '# 配置自动获取 DNS (DHCP)',
     toggleHeader: '# IpName2 网络适配器开关控制脚本',
@@ -339,14 +344,18 @@ function isLinkLocal(ip: string): boolean {
 export function sortAdaptersAndEnforcePrimaryIp(adapters: NetworkAdapter[]): NetworkAdapter[] {
   // 1. Enforce Primary status on DHCP-assigned or gateway-connected IPv4 addresses
   const processed = adapters.map(adapter => {
-    const allIps: Array<{ ipAddress: string; subnetMask: string }> = [];
+    const allIps: Array<{ ipAddress: string; subnetMask: string; skipAsSource?: boolean }> = [];
     if (adapter.ipAddress && adapter.ipAddress.trim() !== '') {
       allIps.push({ ipAddress: adapter.ipAddress.trim(), subnetMask: adapter.subnetMask || '255.255.255.0' });
     }
     if (adapter.additionalIps && Array.isArray(adapter.additionalIps)) {
       for (const sec of adapter.additionalIps) {
         if (sec.ipAddress && sec.ipAddress.trim() !== '' && !allIps.some(e => e.ipAddress === sec.ipAddress.trim())) {
-          allIps.push({ ipAddress: sec.ipAddress.trim(), subnetMask: sec.subnetMask || '255.255.255.0' });
+          allIps.push({
+            ipAddress: sec.ipAddress.trim(),
+            subnetMask: sec.subnetMask || '255.255.255.0',
+            skipAsSource: sec.skipAsSource
+          });
         }
       }
     }
@@ -370,7 +379,11 @@ export function sortAdaptersAndEnforcePrimaryIp(adapters: NetworkAdapter[]): Net
         ...adapter,
         ipAddress: allIps[0].ipAddress,
         subnetMask: allIps[0].subnetMask,
-        additionalIps: allIps.slice(1).map(item => ({ ipAddress: item.ipAddress, subnetMask: item.subnetMask }))
+        additionalIps: allIps.slice(1).map(item => ({
+          ipAddress: item.ipAddress,
+          subnetMask: item.subnetMask,
+          ...(item.skipAsSource !== undefined ? { skipAsSource: item.skipAsSource } : {})
+        }))
       };
     }
 
@@ -672,11 +685,23 @@ try {
   }
 } catch {}
 
+$skipAsSourceMap = @{}
+try {
+  Get-NetIPAddress -AddressFamily IPv4 -ErrorAction SilentlyContinue | ForEach-Object {
+    if ($_.IPAddress -and $_.InterfaceAlias) {
+      $aKey = ([string]$_.InterfaceAlias).Trim().ToLowerInvariant()
+      $ipKey = ([string]$_.IPAddress).Trim()
+      $skipAsSourceMap["$aKey|$ipKey"] = [bool]$_.SkipAsSource
+    }
+  }
+} catch {}
+
 [PSCustomObject]@{
   net = $net
   wmi = $wmi
   reg = $regConfigs
   ipv6 = $ipv6Map
+  skipAsSource = $skipAsSourceMap
 } | ConvertTo-Json -Depth 5 -Compress
 `;
 
@@ -700,13 +725,14 @@ try {
                   gateway: string;
                   primaryDns: string;
                   secondaryDns: string;
-                  additionalIps: Array<{ ipAddress: string; subnetMask: string }>;
+                  additionalIps: Array<{ ipAddress: string; subnetMask: string; skipAsSource?: boolean }>;
                 };
               };
 
               const virtualNetNames = new Set<string>();
               const dualRecords = new Map<string, DualRecord>();
               const ipv6StatusByName = new Map<string, boolean>();
+              const skipAsSourceMap = new Map<string, boolean>();
 
               const parseSavedReg = (regObj: any): DualRecord['savedReg'] | undefined => {
                 if (!regObj || typeof regObj !== 'object') return undefined;
@@ -731,12 +757,13 @@ try {
                 const ipAddress = ips[0] || '';
                 const subnetMask = ipAddress ? (masks[0] || '255.255.255.0') : '';
                 const gateway = gws[0] || '';
-                const additionalIps: Array<{ ipAddress: string; subnetMask: string }> = [];
+                const additionalIps: Array<{ ipAddress: string; subnetMask: string; skipAsSource?: boolean }> = [];
                 for (let i = 1; i < ips.length; i++) {
                   if (ips[i] !== ipAddress && !additionalIps.some(s => s.ipAddress === ips[i])) {
                     additionalIps.push({
                       ipAddress: ips[i],
-                      subnetMask: masks[i] || subnetMask || '255.255.255.0'
+                      subnetMask: masks[i] || subnetMask || '255.255.255.0',
+                      skipAsSource: true
                     });
                   }
                 }
@@ -762,6 +789,13 @@ try {
                     for (const [k, v] of Object.entries(payload.ipv6)) {
                       if (typeof v === 'boolean') {
                         ipv6StatusByName.set(k.trim().toLowerCase(), v);
+                      }
+                    }
+                  }
+                  if (payload.skipAsSource && typeof payload.skipAsSource === 'object') {
+                    for (const [k, v] of Object.entries(payload.skipAsSource)) {
+                      if (typeof v === 'boolean') {
+                        skipAsSourceMap.set(k.trim().toLowerCase(), v);
                       }
                     }
                   }
@@ -976,7 +1010,21 @@ try {
                 }
               }
 
-              const sortedMerged = sortAdaptersAndEnforcePrimaryIp(merged);
+              const sortedMerged = sortAdaptersAndEnforcePrimaryIp(merged).map(adapter => {
+                if (!adapter.additionalIps || adapter.additionalIps.length === 0) return adapter;
+                const aNameKey = (adapter.name || '').trim().toLowerCase();
+                return {
+                  ...adapter,
+                  additionalIps: adapter.additionalIps.map(sec => {
+                    const ipKey = (sec.ipAddress || '').trim();
+                    const osSkip = skipAsSourceMap.get(`${aNameKey}|${ipKey}`);
+                    return {
+                      ...sec,
+                      skipAsSource: osSkip !== undefined ? osSkip : (sec.skipAsSource ?? true)
+                    };
+                  })
+                };
+              });
               if (!isMountedRef.current || fetchGenerationRef.current !== gen) return;
 
               setOriginalAdapters(sortedMerged);
@@ -1041,7 +1089,7 @@ try {
             macAddress: '00:1A:2B:3C:4D:5E',
             isDhcp: false,
             additionalIps: [
-              { ipAddress: '192.168.2.100', subnetMask: '255.255.255.0' }
+              { ipAddress: '192.168.2.100', subnetMask: '255.255.255.0', skipAsSource: true }
             ]
           },
           {
@@ -1077,7 +1125,7 @@ try {
             macAddress: '00:1A:2B:99:88:77',
             isDhcp: false,
             additionalIps: [
-              { ipAddress: '10.10.20.50', subnetMask: '255.255.255.0' }
+              { ipAddress: '10.10.20.50', subnetMask: '255.255.255.0', skipAsSource: true }
             ]
           },
           {
@@ -1371,13 +1419,16 @@ try {
             const gw = gateway ? ` gateway=${gateway}` : '';
             script += `${comments.primaryIpCmd}\nnetsh interface ipv4 set address name="${safeAdapterName}" source=static address=${primaryIp} mask=${subnetMask}${gw}\n`;
             
-            // Add secondary / multiple IP addresses
+            // Add secondary / multiple IP addresses (SkipAsSource=true by default to protect Primary IP internet routing)
             if (adapter.additionalIps && adapter.additionalIps.length > 0) {
               for (const sec of adapter.additionalIps) {
                 const secIp = (sec.ipAddress || '').trim();
                 const secMask = (sec.subnetMask || '').trim();
                 if (secIp && secMask) {
-                  script += `${comments.secondaryIpCmd}\nnetsh interface ipv4 add address name="${safeAdapterName}" address=${secIp} mask=${secMask}\n`;
+                  const isProtected = sec.skipAsSource !== false;
+                  const skipFlag = isProtected ? 'skipassource=true' : 'skipassource=false';
+                  const secComment = isProtected ? comments.secondaryIpProtectedCmd : comments.secondaryIpCmd;
+                  script += `${secComment}\nnetsh interface ipv4 add address name="${safeAdapterName}" address=${secIp} mask=${secMask} ${skipFlag}\n`;
                 }
               }
             }

@@ -235,7 +235,11 @@ export const translations = {
     ipv6StateOff: '해제됨',
     ipv6ToggleTooltip: '클릭 한 번으로 이 어댑터의 IPv6(ms_tcpip6) 사용/해제를 즉시 전환합니다.',
     ipv6EnabledToast: '[{name}] IPv6 프로토콜이 활성화(사용)되었습니다.',
-    ipv6DisabledToast: '[{name}] IPv6 프로토콜이 비활성화(해제)되었습니다.'
+    ipv6DisabledToast: '[{name}] IPv6 프로토콜이 비활성화(해제)되었습니다.',
+    skipAsSourceOn: '발신 제외 ON',
+    skipAsSourceOff: '발신 허용 OFF',
+    skipAsSourceOnTooltip: 'Windows 발신 소스 선택에서 이 보조 IP를 제외합니다 (skipassource=true). 인터넷 통신이 기본(메인) IP로 유지되어 인터넷 끊김을 방지합니다. (클릭하여 전환)',
+    skipAsSourceOffTooltip: '⚠️ Windows가 이 보조 IP를 외부 발신(인터넷) 소스로 자동 선택할 수 있습니다 (skipassource=false). 인터넷이 끊기면 켜짐(발신 제외 ON)으로 유지하세요.'
   },
   en: {
     adminMode: 'System Administrator Mode',
@@ -469,7 +473,11 @@ export const translations = {
     ipv6StateOff: 'Disabled',
     ipv6ToggleTooltip: 'One-click toggle to enable or disable IPv6 (ms_tcpip6) on this adapter.',
     ipv6EnabledToast: '[{name}] IPv6 protocol has been enabled.',
-    ipv6DisabledToast: '[{name}] IPv6 protocol has been disabled.'
+    ipv6DisabledToast: '[{name}] IPv6 protocol has been disabled.',
+    skipAsSourceOn: 'SkipAsSource ON',
+    skipAsSourceOff: 'Outbound Allowed',
+    skipAsSourceOnTooltip: 'Excludes this secondary IP from Windows outbound source selection (skipassource=true), keeping internet traffic on Main IP. (Click to toggle)',
+    skipAsSourceOffTooltip: '⚠️ Windows may pick this secondary IP as an outbound/internet source (skipassource=false). Keep ON to prevent internet disconnection.'
   },
   ja: {
     adminMode: 'システム管理者モード',
@@ -703,7 +711,11 @@ export const translations = {
     ipv6StateOff: '無効',
     ipv6ToggleTooltip: 'ワンクリックでこのアダプターの IPv6 (ms_tcpip6) の有効/無効を切り替えます。',
     ipv6EnabledToast: '[{name}] IPv6 プロトコルが有効になりました。',
-    ipv6DisabledToast: '[{name}] IPv6 プロトコルが無効になりました。'
+    ipv6DisabledToast: '[{name}] IPv6 プロトコルが無効になりました。',
+    skipAsSourceOn: '送信除外 ON',
+    skipAsSourceOff: '送信許可 OFF',
+    skipAsSourceOnTooltip: 'Windowsの送信元IP自動選択からこの補助IPを除外します (skipassource=true)。インターネット通信がメインIPに維持され、切断を防ぎます。(クリックで切替)',
+    skipAsSourceOffTooltip: '⚠️ Windowsがこの補助IPを外部送信(インターネット)元として自動選択する場合があります (skipassource=false)。切断を防ぐため ON を推奨します。'
   },
   zh: {
     adminMode: '系统管理员模式',
@@ -937,6 +949,10 @@ export const translations = {
     ipv6StateOff: '已禁用',
     ipv6ToggleTooltip: '一键即时切换此网卡的 IPv6 (ms_tcpip6) 启用/禁用状态。',
     ipv6EnabledToast: '[{name}] 已启用 IPv6 协议。',
-    ipv6DisabledToast: '[{name}] 已禁用 IPv6 协议。'
+    ipv6DisabledToast: '[{name}] 已禁用 IPv6 协议。',
+    skipAsSourceOn: '禁止作源地址 ON',
+    skipAsSourceOff: '允许作源地址 OFF',
+    skipAsSourceOnTooltip: '将此辅助 IP 从 Windows 出站源地址自动选择中排除 (skipassource=true)，确保互联网流量保留在主 IP 上以防止断网。(点击切换)',
+    skipAsSourceOffTooltip: '⚠️ Windows 可能会自动选择此辅助 IP 作为出站/互联网源地址 (skipassource=false)。建议保持开启以防止断网。'
   }
 };

@@ -444,3 +444,15 @@ This document tracks high-priority features, reliability fixes, and architecture
   3. Normalize `{GUID}` registry paths and backfill missing gateway/DNS/secondary IPs from Tcpip registry for disconnected static NICs in `windows_native.rs`.
   4. Verify `SO_ERROR` via `getsockopt` in `IpName_CheckTcpPort` (`ipname_core.c`), restore `WindowsAttributes::static_vc_runtime(true)` in `build.rs`, simplify redundant WMI predicate in `useSystemConfig.ts`, and synchronize PATCH version `1.16.2` across all 10 lockstep targets, multilingual READMEs, and `/docs/*`.
 - **Validation**: Triple Lockstep version `1.16.2` synchronized across all 10 targets; 6-stage `verify-core-files.cjs` (53 core files), `compile_applet`, and `lint_applet` verified.
+
+#### [ROADMAP-041] Secondary IP `SkipAsSource=True` Default Outbound Internet Protection & Per-IP OS Sync Toggle (v1.16.3)
+- **Priority**: P1
+- **Status**: VERIFIED
+- **Target Files**: `src/types.ts`, `src/hooks/useSystemConfig.ts`, `src/components/AdapterItem.tsx`, `src/i18n/translations.ts`, `docs/*`, `README*.md`
+- **Description**: Prevent Windows from selecting newly added secondary IPv4 addresses as the outbound internet source IP (which disconnected internet access when RFC 6724 preferred a secondary IP over the Main IP) by applying `skipassource=true` by default, syncing real Windows `Get-NetIPAddress.SkipAsSource` state in Phase 2, and exposing a compact per-IP toggle chip.
+- **Acceptance Criteria**:
+  1. Add `skipAsSource?: boolean` to `SecondaryIp` (`src/types.ts`) and preserve it across `sortAdaptersAndEnforcePrimaryIp` in `src/hooks/useSystemConfig.ts`.
+  2. Emit `netsh interface ipv4 add address ... skipassource=true` by default (or `skipassource=false` when explicitly toggled off) alongside localized script comments in `saveNetworkConfig`.
+  3. Query `Get-NetIPAddress -AddressFamily IPv4` `.SkipAsSource` in Phase 2 PowerShell (`psDualScript`) and merge exact OS flags per secondary IP (so legacy unprotected secondary IPs show as `Outbound Allowed` and can be fixed in one click + Apply).
+  4. Render a compact `skipAsSource` toggle chip inside each secondary IP header row in `src/components/AdapterItem.tsx` without expanding the `650x920` viewport, add 4-language (`ko/en/ja/zh`) keys, and synchronize PATCH version `1.16.3` across all 10 lockstep targets and documentation.
+- **Validation**: Triple Lockstep version `1.16.3` synchronized across all 10 targets; 6-stage `verify-core-files.cjs` (53 core files), 4-language parity, `compile_applet`, and `lint_applet` verified.

@@ -1,6 +1,7 @@
 export interface SecondaryIp {
   ipAddress: string;
   subnetMask: string;
+  skipAsSource?: boolean;
 }
 
 export interface NetworkAdapter {

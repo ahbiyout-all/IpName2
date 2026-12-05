@@ -4,11 +4,11 @@
 
 ![IpName2 Logo](app-icon.png)
 
-### Windows システム名および高性能ネットワークアダプター・マルチIP管理デスクトップユーティリティ (v1.16.2)
+### Windows システム名および高性能ネットワークアダプター・マルチIP管理デスクトップユーティリティ (v1.16.3)
 
 🌍 **言語**: [🇰🇷 한국어](README.md) | [🇺🇸 English](README_EN.md) | [🇯🇵 日本語](README_JA.md) | [🇨🇳 中文](README_ZH.md)
 
-[![Version](https://img.shields.io/badge/Version-v1.16.2-0284c7.svg)](docs/PATCH_NOTES.md)
+[![Version](https://img.shields.io/badge/Version-v1.16.3-0284c7.svg)](docs/PATCH_NOTES.md)
 [![License: MIT](https://img.shields.io/badge/License-MIT-blue.svg)](docs/LICENSE_NOTICE.md)
 [![Tauri v2](https://img.shields.io/badge/Tauri-v2.11-orange.svg)](https://tauri.app/)
 [![React 19](https://img.shields.io/badge/React-19-61dafb.svg)](https://react.dev/)
@@ -25,7 +25,7 @@
 
 **AhBiYout IpName2**は、Windows 10およびWindows 11（64ビット）環境で、コンピューター名、ワークグループ、ネットワークアダプターのIP、サブネットマスク、ゲートウェイ、DNS設定を直感的に管理できる高性能デスクトップアプリケーションです。
 
-**SWR即時状態復元**、**Rust + Win32ネイティブ並列ポーリング**、**純粋なC99ネイティブDLL (`ipname_core.dll`)**を組み合わせることで、遅延のない起動を実現し、単体ポータブル版(`IpName2_v1.16.2_Portable.exe` / `_Portable.zip`)と公式Inno Setupインストーラー(`IpName2_v1.16.2_Setup.exe`)の両方をサポートしています。
+**SWR即時状態復元**、**Rust + Win32ネイティブ並列ポーリング**、**純粋なC99ネイティブDLL (`ipname_core.dll`)**を組み合わせることで、遅延のない起動を実現し、単体ポータブル版(`IpName2_v1.16.3_Portable.exe` / `_Portable.zip`)と公式Inno Setupインストーラー(`IpName2_v1.16.3_Setup.exe`)の両方をサポートしています。
 
 ### 主な機能 (Key Features)
 
@@ -34,9 +34,9 @@
    - ヘッダーから下部フッターまで縦スクロールなしで一望できる`650x920`（最小`650x760`）ビューポートと、Tauri外部リンクロック重複防止(`ExternalLink`)を提供します。
 2. **コンピューター名（NetBIOS）およびワークグループのワンクリック変更**:
    - 標準規則の検証、再起動予定バッジの案内、UACセキュアな安全再起動をサポート。
-3. **単一アダプター内のマルチIP（Secondary IPs）バインディングとプライマリ整列**:
+3. **単一アダプター内のマルチIP（Secondary IPs）バインディングと `SkipAsSource` 保護**:
    - デフォルトゲートウェイおよびDHCP IPv4をプライマリIPとして自動的に最優先整列。
-   - 複数のセカンダリIPの追加/削除、`netsh`順次バインディング、サブネットマスク適応型ポーリング検証。
+   - 補助IPの追加時に既定で **`skipassource=true`（送信除外 ON）** を適用し、Windowsが補助IPを発信元として誤選択してインターネットが切断される問題を防止しつつ、個別トグル切替と `Get-NetIPAddress` 実状態同期に対応。
 4. **純粋な独自ネイティブDLL (`ipname_core.dll`) 搭載**:
    - **Layer-2 ARP (`SendARP`) IP競合検出**: ファイアウォール環境でも実際の占有MACを検出し、自局MACホワイトリストで誤検知を防止。
    - **インプロセス高速ICMP Ping (`IcmpSendEcho`)**: CMDポップアップなしでRTT (ms) とTTLを即座に測定。
@@ -103,12 +103,12 @@ build.bat
 プロジェクトの詳細なアーキテクチャ、GitHub運用、ブログ投稿ガイドは [`/docs`](docs/README.md) ディレクトリに体系的に整理されています：
 
 - **[GitHub運用・リリースガイド (GITHUB_GUIDE.md)](docs/GITHUB_GUIDE.md)**: 6段階リポジトリ監査、自動プッシュ、GitHub Actions Node 24 CI/CD、リリース雛形。
-- **[Google Blogger公式投稿ガイド (BLOGGER_POST.md)](docs/BLOGGER_POST.md)**: 作成モード（リッチテキスト）およびHTML編集モード用の最新v1.16.2紹介記事。
+- **[Google Blogger公式投稿ガイド (BLOGGER_POST.md)](docs/BLOGGER_POST.md)**: 作成モード（リッチテキスト）およびHTML編集モード用の最新v1.16.3紹介記事。
 - **[開発仕様書 (DEVELOPMENT.md)](docs/DEVELOPMENT.md)**: 開発環境、ビルド手順、ウィンドウ寸法(`650x920`)、ポート(`3030`)、パイプライン案内。
 - **[システムアーキテクチャ (ARCHITECTURE.md)](docs/ARCHITECTURE.md)**: 多層アーキテクチャ、Win32/Rust IPC構造、SWRブート、ネットワーク制御フロー。
 - **[純粋ネイティブDLL仕様書 (DLL_SPECIFICATION.md)](docs/DLL_SPECIFICATION.md)**: `ipname_core.dll` C-ABIインターフェース仕様およびシステムDLL監査レポート。
 - **[パッチノート (PATCH_NOTES.md)](docs/PATCH_NOTES.md)**: バージョン別詳細変更履歴および深層監査の不具合解決記録。
-- **[技術ロードマップ (ROADMAP.md)](docs/ROADMAP.md)**: プロジェクトのマイルストーンと検証完了履歴 (`ROADMAP-001` ~ `ROADMAP-040`).
+- **[技術ロードマップ (ROADMAP.md)](docs/ROADMAP.md)**: プロジェクトのマイルストーンと検証完了履歴 (`ROADMAP-001` ~ `ROADMAP-041`).
 - **[バージョン管理ポリシー (VERSIONING_POLICY.md)](docs/VERSIONING_POLICY.md)**: Semantic Versioningおよびトリプルロックステップ（Triple Lockstep）規則。
 - **[AI標準アップグレード作業指示書 (UPDATE_WORK_INSTRUCTION.md)](docs/UPDATE_WORK_INSTRUCTION.md)**: 他のIP Nameアプリのアップグレード用統合AIプロンプト。
 - **[ライセンス通知 (LICENSE_NOTICE.md)](docs/LICENSE_NOTICE.md)**: オープンソースライセンス通知およびMITライセンス全文。

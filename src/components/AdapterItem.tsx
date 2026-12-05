@@ -340,8 +340,17 @@ export const AdapterItem = memo(({ adapter, isSaving, onUpdate, onSave, onReques
     const current = adapter.additionalIps || [];
     const defaultMask = adapter.subnetMask || '255.255.255.0';
     secRowKeysRef.current.push(nextSecKeyRef.current++);
-    const updated = [...current, { ipAddress: '', subnetMask: defaultMask }];
+    const updated = [...current, { ipAddress: '', subnetMask: defaultMask, skipAsSource: true }];
     onUpdate(adapter.id, 'additionalIps', updated);
+  };
+
+  const handleToggleSecondarySkipAsSource = (index: number) => {
+    const current = [...(adapter.additionalIps || [])];
+    if (current[index]) {
+      const nextSkip = current[index].skipAsSource === false;
+      current[index] = { ...current[index], skipAsSource: nextSkip };
+      onUpdate(adapter.id, 'additionalIps', current);
+    }
   };
 
   const handleUpdateSecondaryIp = (index: number, rowKey: number, field: 'ipAddress' | 'subnetMask', value: string) => {
@@ -825,10 +834,29 @@ export const AdapterItem = memo(({ adapter, isSaving, onUpdate, onSave, onReques
                     className="p-1.5 rounded-md bg-[var(--input-bg)] border border-[var(--border)] flex flex-col gap-1 transition-all"
                   >
                     <div className="flex items-center justify-between gap-1">
-                      <div className="flex items-center gap-1.5 shrink-0">
-                        <span className="text-[9px] font-bold px-1.5 py-0.2 rounded bg-primary/15 text-primary border border-primary/20">
+                      <div className="flex items-center gap-1.5 shrink-0 min-w-0">
+                        <span className="text-[9px] font-bold px-1.5 py-0.2 rounded bg-primary/15 text-primary border border-primary/20 whitespace-nowrap shrink-0">
                           {t('secondaryIp')} #{idx + 1}
                         </span>
+                        <button
+                          type="button"
+                          onClick={() => handleToggleSecondarySkipAsSource(idx)}
+                          disabled={!adapter.isEnabled || isSaving}
+                          aria-pressed={sec.skipAsSource !== false}
+                          title={sec.skipAsSource !== false ? t('skipAsSourceOnTooltip') : t('skipAsSourceOffTooltip')}
+                          className={`inline-flex items-center gap-1 text-[8px] font-bold px-1.5 py-0.5 rounded border transition-all cursor-pointer active:scale-95 whitespace-nowrap shrink-0 disabled:opacity-50 disabled:cursor-not-allowed ${
+                            sec.skipAsSource !== false
+                              ? 'bg-emerald-500/10 text-emerald-600 dark:text-emerald-400 border-emerald-500/30 hover:bg-emerald-500/20'
+                              : 'bg-amber-500/15 text-amber-600 dark:text-amber-400 border-amber-500/40 hover:bg-amber-500/25'
+                          }`}
+                        >
+                          {sec.skipAsSource !== false ? (
+                            <ShieldCheck size={9} className="shrink-0" />
+                          ) : (
+                            <AlertTriangle size={9} className="shrink-0" />
+                          )}
+                          <span>{sec.skipAsSource !== false ? t('skipAsSourceOn') : t('skipAsSourceOff')}</span>
+                        </button>
                       </div>
 
                       {adapter.isEnabled && (

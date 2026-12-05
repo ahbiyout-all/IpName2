@@ -1,6 +1,6 @@
 [package]
 name = "ipname2"
-version = "1.16.2"
+version = "1.16.3"
 description = "IpName2 - Windows System & Network Configuration Utility"
 authors = ["AhBiYout <https://github.com/ahbiyout-all/IpName2>"]
 license = "MIT"

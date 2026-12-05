@@ -1,6 +1,6 @@
 # IpName2 시스템 아키텍처 (System Architecture)
 
-본 문서는 **AhBiYout IpName2 v1.16.2**의 프론트엔드, 데스크톱 런타임(Tauri v2), Win32 Native C++ 계층, 순수 창작 DLL(`ipname_core.dll`), 셀프 교체·자동 재실행 업데이터(`updater.rs`), Inno Setup 인스톨러, 포터블 배포 파이프라인, GitHub Releases 실시간 업데이트 및 핵심 파일 관리 파이프라인의 전체 소프트웨어 구조를 기술합니다.
+본 문서는 **AhBiYout IpName2 v1.16.3**의 프론트엔드, 데스크톱 런타임(Tauri v2), Win32 Native C++ 계층, 순수 창작 DLL(`ipname_core.dll`), 셀프 교체·자동 재실행 업데이터(`updater.rs`), Inno Setup 인스톨러, 포터블 배포 파이프라인, GitHub Releases 실시간 업데이트 및 핵심 파일 관리 파이프라인의 전체 소프트웨어 구조를 기술합니다.
 
 ---
 
@@ -124,7 +124,7 @@ IpName2는 **초경량 무설치(Portable)** 실행과 **초고속 오프라인 
                                      ▼                                                           ▼
                            [remoteVer > currentVer]                                    [최신 버전 유지 중]
                         UpdateModal 팝업 + 5초 자동 카운트다운                             최신 상태 안내 배너
-                        - 버전 차이(v1.16.2 vs vX.Y.Z)
+                        - 버전 차이(v1.16.3 vs vX.Y.Z)
                         - get_update_environment (설치형/포터블 번들/포터블 단품)
                         - perform_self_update ──► 스트리밍 다운로드 + MZ/PK 검증
                         - apply_update.ps1 ──► 앱 종료(exit 0) ➔ 셀프 교체 ➔ 자동 재실행
@@ -150,9 +150,9 @@ IpName2는 **초경량 무설치(Portable)** 실행과 **초고속 오프라인 
 [STEP 5~7: 안전 스테이징 & 푸시] (git add . ➔ v%APP_VER% 태그 ➔ GitHub 원격 저장소 푸시)
 ```
 
-### 3.5. 다중 IP (한 개 이상의 IP) 바인딩 및 순차 Netsh 제어 흐름
+### 3.5. 다중 IP (한 개 이상의 IP) 바인딩 및 `SkipAsSource` Netsh 제어 흐름
 ```
-[사용자 수동 IP 입력] ──> [+ 보조 IP 추가] ──> [보조 IP #1, #2 ... 서브넷 마스크 지정]
+[사용자 수동 IP 입력] ──> [+ 보조 IP 추가] ──> [보조 IP #1, #2 ... 서브넷 & 발신 제외(ON/OFF) 지정]
                                                       │
                                                       ▼
 [각 보조 IP별 SendARP 충돌 검사] ─────────────> [유효성 & 중복 IP 검증]
@@ -164,7 +164,7 @@ IpName2는 **초경량 무설치(Portable)** 실행과 **초고속 오프라인 
                        ▼                                                             ▼
          [기본 IP 설정: 초기화 & 바인딩]                              [보조 IP 순차 등록 (반복)]
  netsh interface ipv4 set address "이더넷"                   netsh interface ipv4 add address "이더넷"
- static 192.168.1.100 255.255.255.0 gw 192.168.1.1           192.168.2.100 255.255.255.0
+ static 192.168.1.100 255.255.255.0 gw 192.168.1.1           192.168.2.100 255.255.255.0 skipassource=true
 ```
 
 ### 3.6. 물리 vs 가상 이더넷 이중 식별 및 필터링 파이프라인

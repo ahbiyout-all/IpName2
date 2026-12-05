@@ -1,11 +1,11 @@
 # 오픈소스 라이선스 고지사항 (Open Source License Notice)
 
-본 소프트웨어(**AhBiYout IpName2 v1.16.2**)는 다양한 오픈소스 소프트웨어 라이브러리를 기반으로 개발되었으며, 설치 및 배포 시 아래의 라이선스 규정을 준수합니다.
+본 소프트웨어(**AhBiYout IpName2 v1.16.3**)는 다양한 오픈소스 소프트웨어 라이브러리를 기반으로 개발되었으며, 설치 및 배포 시 아래의 라이선스 규정을 준수합니다.
 
 ---
 
 ## 1. 프로젝트 및 개발자 정보
-* **프로젝트명**: AhBiYout IpName2 v1.16.2
+* **프로젝트명**: AhBiYout IpName2 v1.16.3
 * **개발자**: AhBiYout
 * **저작권**: Copyright (c) 2026 AhBiYout
 * **공식 GitHub 저장소**: [https://github.com/ahbiyout-all/IpName2](https://github.com/ahbiyout-all/IpName2)

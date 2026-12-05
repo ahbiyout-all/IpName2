@@ -75,35 +75,36 @@ npm run lint
   2. **Fast-Fail 선행 게이트**: Rust 컴파일 전에 `verify-core-files.cjs` 및 `npm run lint` (`tsc --noEmit`) 우선 검증.
   3. **Rust 툴체인 & 캐시**: `dtolnay/rust-toolchain@stable` (`x86_64-pc-windows-msvc`) + `Swatinem/rust-cache@v2` (`workspaces: src-tauri`).
   4. **C99 DLL + Frontend + Tauri 빌드**: `native/ipname_core/build.bat` ➔ `npm run build` ➔ `npm run tauri build`.
-  5. **Inno Setup 6 인스톨러 & 포터블 패키지 생성 및 배포**: `installer/setup.iss` 컴파일(`dist-installer/IpName2_v1.16.2_Setup.exe`)과 동시에 단일 실행 포터블(`dist-portable/IpName2_v1.16.2_Portable.exe`) 및 DLL 포함 포터블 압축본(`dist-portable/IpName2_v1.16.2_Portable.zip`)을 패키징하여 `softprops/action-gh-release@v3`로 GitHub Releases에 일괄 첨부.
+  5. **Inno Setup 6 인스톨러 & 포터블 패키지 생성 및 배포**: `installer/setup.iss` 컴파일(`dist-installer/IpName2_v1.16.3_Setup.exe`)과 동시에 단일 실행 포터블(`dist-portable/IpName2_v1.16.3_Portable.exe`) 및 DLL 포함 포터블 압축본(`dist-portable/IpName2_v1.16.3_Portable.zip`)을 패키징하여 `softprops/action-gh-release@v3`로 GitHub Releases에 일괄 첨부.
   6. **최신 3개 릴리즈 바이너리 유지 & 이전 릴리즈 에셋 정리**: 배포 완료 후 GitHub Releases 목록을 최신순으로 조회하여 **최신 3개 릴리즈의 바이너리 파일만 유지**하고, 그 이전 릴리즈는 릴리즈 노트·제목·태그·이력을 그대로 남긴 채 첨부된 바이너리 에셋만 자동 삭제 (로컬 빌드 정리 로직은 변경하지 않음).
 
 ---
 
-## 4. GitHub Release 노트 복사용 템플릿 (v1.16.2)
+## 4. GitHub Release 노트 복사용 템플릿 (v1.16.3)
 
 새 버전 릴리스 시 GitHub Releases 본문 작성에 바로 활용할 수 있는 표준 템플릿입니다:
 
 ```markdown
-## AhBiYout IpName2 v1.16.2 Release
+## AhBiYout IpName2 v1.16.3 Release
 
-Windows 10/11(64-bit)용 초고속 시스템 이름 및 네트워크 어댑터·다중 IP 관리 유틸리티 **IpName2 v1.16.2** 정식 배포입니다.
+Windows 10/11(64-bit)용 초고속 시스템 이름 및 네트워크 어댑터·다중 IP 관리 유틸리티 **IpName2 v1.16.3** 정식 배포입니다.
 
-### ✨ 주요 개선 사항 (v1.14.0 ~ v1.16.2)
+### ✨ 주요 개선 사항 (v1.14.0 ~ v1.16.3)
+- **보조 IP 추가 시 인터넷 끊김 방지 (`SkipAsSource=True` 기본 적용 & 토글 제어, `v1.16.3`)**: 다중 보조 IP 등록 시 `netsh interface ipv4 add address ... skipassource=true`를 기본 적용해 Windows가 보조 IP를 인터넷 발신 주소로 오선택해 연결이 끊기는 현상을 차단했습니다. Phase 2 `Get-NetIPAddress`를 통해 OS 실제 `SkipAsSource` 상태를 실시간 동기화하며, 보조 IP별 `[발신 제외 ON / 발신 허용 OFF]` 칩으로 즉시 전환할 수 있습니다.
 - **10차 자아성찰 및 심층 감사 전 계층 안정화 (`v1.16.2`)**: 업데이트·리얼 IP 훅 초기 실행 단일화 및 언어/상태 변경 시 불필요한 HTTP 재호출 차단, 업데이터 URL 파싱·사전 취소·번들 교체 선검증 강화, 미연결 고정 IP 게이트웨이/DNS 레지스트리 복원 및 `{GUID}` 정규화, C99 TCP `SO_ERROR` 검증과 `build.rs` `static_vc_runtime(true)` 정합성을 반영했습니다.
 - **9차 자아성찰 및 심층 감사 (`v1.16.1`)**: 자동 업데이터 다운로드 즉시 취소 워치독(`taskkill`)·병렬 `stderr` 드레인·동적 UA 및 취소 직후 재시도 경합 차단, Win32 GUID 우선 비활성 격리, `toggleAdapterIpv6` 적응형 폴링·엄격 ID 매칭, `info` 토스트 및 서버 연결 실패 경고 UI 교정을 반영했습니다.
 - **어댑터별 'IPv6 사용/해제(`ms_tcpip6`)' 원클릭 토글 탑재 (`v1.16.0`)**: 각 어댑터 카드 헤더 아래 슬림 토글 스위치를 추가해 자동/수동 모드 어디서나 한 번의 클릭으로 `Enable/Disable-NetAdapterBinding -ComponentID ms_tcpip6`를 즉시 적용할 수 있으며, Win32(`Tcpip6\Linkage\Bind`) + PowerShell 이중 탐지 및 실패 시 미저장 편집 보존 롤백을 지원합니다.
-- **셀프 교체 및 자동 재실행 자동 업데이트 모듈 탑재 (`v1.14.0 ~ v1.16.2`)**: GitHub Releases에서 새 버전을 인식하면 5초 자동 카운트다운 후 실행 환경(설치형 `_Setup.exe` / 포터블 번들 `_Portable.zip` / 단일 포터블 `_Portable.exe`)에 맞춰 스트리밍 다운로드·`MZ`/`PK` 바이너리 무결성 검증·`.ipname_bak` 안전 교체(또는 무인 업그레이드) 후 업데이트된 앱을 자동으로 재실행합니다. (일시정지/즉시 실행/취소 및 수동 다운로드 폴백 지원)
+- **셀프 교체 및 자동 재실행 자동 업데이트 모듈 탑재 (`v1.14.0 ~ v1.16.3`)**: GitHub Releases에서 새 버전을 인식하면 5초 자동 카운트다운 후 실행 환경(설치형 `_Setup.exe` / 포터블 번들 `_Portable.zip` / 단일 포터블 `_Portable.exe`)에 맞춰 스트리밍 다운로드·`MZ`/`PK` 바이너리 무결성 검증·`.ipname_bak` 안전 교체(또는 무인 업그레이드) 후 업데이트된 앱을 자동으로 재실행합니다. (일시정지/즉시 실행/취소 및 수동 다운로드 폴백 지원)
 - **비활성('사용 안 함') 랜카드 Win32/WMI 이중 탐지 & 어댑터별 격리 (`v1.15.1 ~ v1.15.2`)**: SetupAPI/CfgMgr32(`CM_PROB_DISABLED`) + `Get-NetAdapter` + Tcpip 레지스트리를 결합해 사용 안 함 상태의 랜카드도 저장된 IP/DNS 미리보기와 함께 정확히 표시하며, 단일 랜카드 비활성화 시 다른 미연결 물리/가상 랜카드가 오표시되지 않습니다.
 - **GitHub Releases 최신 3개 릴리즈 바이너리 유지 정책 적용**: 배포 완료 후 최신 3개 릴리즈의 바이너리 자산만 유지하고, 이전 릴리즈는 릴리즈 노트·제목·태그·이력을 보존한 채 첨부된 바이너리 에셋만 자동 정리합니다.
-- **GitHub Releases 포터블 배포본(`_Portable.exe` & `_Portable.zip`) 동시 제공**: 무설치 단독 실행 파일(`IpName2_v1.16.2_Portable.exe`)과 C99 DLL 포함 무설치 압축 패키지(`IpName2_v1.16.2_Portable.zip`)를 CI/CD에서 자동 생성·업로드하며 인앱 자동 업데이터가 실행 환경에 맞는 최적 에셋을 자동 선택합니다.
+- **GitHub Releases 포터블 배포본(`_Portable.exe` & `_Portable.zip`) 동시 제공**: 무설치 단독 실행 파일(`IpName2_v1.16.3_Portable.exe`)과 C99 DLL 포함 무설치 압축 패키지(`IpName2_v1.16.3_Portable.zip`)를 CI/CD에서 자동 생성·업로드하며 인앱 자동 업데이터가 실행 환경에 맞는 최적 에셋을 자동 선택합니다.
 - **Inno Setup 6단계 스마트 인스톨러 & Windows 프로그램 추가/제거 정식 등록**: `실행 중 앱 자동 강제 종료 ➔ 기존 설치 감지 시 자동 삭제 진행 ➔ MIT 라이선스 선언 ➔ 설치 및 Windows 프로그램 추가/제거·방화벽 등록 ➔ 완료 화면 바탕화면 바로가기 체크 ➔ 앱 실행` 순서로 매끄러운 설치·업데이트 경험을 제공합니다.
 - **사용자 기본 언어 자동 감지 & 4개 국어(KO/EN/JA/ZH) 완전 동적 지원**: OS/브라우저 로캘 자동 감지와 상·하단 원클릭 4개 국어 전환, 모든 UI 레이블·업데이트 모달·ARP/Ping 진단 메시지 및 생성된 PowerShell 스크립트 주석의 실시간 다국어 동적 생성을 구현했습니다.
 
 ### 📦 다운로드 및 설치
-- **`IpName2_v1.16.2_Setup.exe`**: Windows 10/11 64비트 공식 Inno Setup 설치 프로그램 (관리자 권한 UAC 실행 지원)
-- **`IpName2_v1.16.2_Portable.exe`**: 별도 설치 없이 바로 실행 가능한 단일 포터블 실행 파일
-- **`IpName2_v1.16.2_Portable.zip`**: `IpName2.exe`, `ipname_core.dll`, `IpName2.ico`, `LICENSE` 포함 무설치 포터블 압축 패키지
+- **`IpName2_v1.16.3_Setup.exe`**: Windows 10/11 64비트 공식 Inno Setup 설치 프로그램 (관리자 권한 UAC 실행 지원)
+- **`IpName2_v1.16.3_Portable.exe`**: 별도 설치 없이 바로 실행 가능한 단일 포터블 실행 파일
+- **`IpName2_v1.16.3_Portable.zip`**: `IpName2.exe`, `ipname_core.dll`, `IpName2.ico`, `LICENSE` 포함 무설치 포터블 압축 패키지
 
 ### 🔗 공식 링크
 - **개발자 / 저작권**: AhBiYout

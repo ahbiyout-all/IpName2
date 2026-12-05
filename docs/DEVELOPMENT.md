@@ -1,12 +1,12 @@
 # IpName2 개발 명세서 (Development Specifications)
 
-본 문서는 **IpName2 v1.16.2**의 설계 구조, 기술 스택, 빌드 파이프라인, 순수 창작 DLL, 실시간 업데이트 및 GitHub 패키징 자동화를 기록한 개발 지침서입니다. AI 및 개발자가 본 프로젝트를 유지보수하거나 확장할 때 참고할 수 있도록 상세히 기술되었습니다.
+본 문서는 **IpName2 v1.16.3**의 설계 구조, 기술 스택, 빌드 파이프라인, 순수 창작 DLL, 실시간 업데이트 및 GitHub 패키징 자동화를 기록한 개발 지침서입니다. AI 및 개발자가 본 프로젝트를 유지보수하거나 확장할 때 참고할 수 있도록 상세히 기술되었습니다.
 
 ---
 
 ## 1. 프로젝트 개요
-- **프로젝트명**: AhBiYout IpName2 v1.16.2
-- **버전**: v1.16.2 (v1.16-STABLE)
+- **프로젝트명**: AhBiYout IpName2 v1.16.3
+- **버전**: v1.16.3 (v1.16-STABLE)
 - **개발자 / 저작권**: AhBiYout
 - **GitHub 저장소**: [https://github.com/ahbiyout-all/IpName2](https://github.com/ahbiyout-all/IpName2)
 - **공식 구글 블로그**: [https://ahbiyoutvibe.blogspot.com/](https://ahbiyoutvibe.blogspot.com/)
@@ -63,10 +63,10 @@
   - 서브넷 마스크 입력 필드 클릭 시 자주 사용되는 서브넷 마스크 프리셋(Class C, Class B, Class A 및 CIDR `/24`~`/30`) 팝업이 드롭다운으로 표시되어 원클릭으로 선택/적용할 수 있습니다.
 
 ### 4.2. 네트워크 어댑터 관리, 다중 IP 바인딩 및 물리/가상 구분 Engine
-- **단일 이더넷 어댑터 내 다중 IP(한 개 이상의 IP) 할당 및 보조 IP 관리**:
+- **단일 이더넷 어댑터 내 다중 IP(한 개 이상의 IP) 할당 및 `SkipAsSource` 인터넷 보호**:
   - `windows_native.rs`: Win32 IP Helper `GetAdaptersAddresses` API의 IPv4 유니캐스트 연결 리스트를 순회하여, 첫 번째 IPv4 주소를 기본 IP로 지정하고 2번째 이상의 주소들을 `SecondaryIp` 구조체 배열(`additionalIps`)로 완전 수집.
-  - `AdapterItem.tsx`: 수동 IP 모드에서 `+ 보조 IP 추가` 버튼을 통해 1개 이상의 IP와 서브넷 마스크를 동적으로 구성하고, 각 보조 IP마다 순수 창작 DLL (`ipname_core`) 기반 Layer-2 ARP 충돌 검사를 지원.
-  - `useSystemConfig.ts`: `netsh interface ipv4 add address name="..." address=... mask=...` 명령어를 순차적으로 생성/실행하여 복수 IP를 Windows 네트워크 스택에 안전하게 바인딩.
+  - `AdapterItem.tsx`: 수동 IP 모드에서 `+ 보조 IP 추가` 버튼을 통해 1개 이상의 IP와 서브넷 마스크(`skipAsSource: true` 기본)를 동적으로 구성하고, 보조 IP별 `[발신 제외 ON / 발신 허용 OFF]` 원클릭 토글 칩 및 순수 창작 DLL (`ipname_core`) 기반 Layer-2 ARP 충돌 검사를 지원.
+  - `useSystemConfig.ts`: Phase 2 PowerShell 이중 조회(`Get-NetIPAddress -AddressFamily IPv4`)로 OS 실제 `SkipAsSource` 상태를 실시간 동기화하며, 저장 시 `netsh interface ipv4 add address name="..." address=... mask=... skipassource=true|false` 명령어를 실행해 Windows가 보조 IP를 인터넷 발신 주소로 오선택해 인터넷이 끊기는 문제를 원천 차단.
 - **물리 vs 가상 이더넷(Physical vs Virtual NIC) 정밀 구분 & 시각적 식별**:
   - `NetworkAdapter` 구조체(Rust & TypeScript)에 `isVirtual: bool` 정규 필드를 추가하여, 어댑터 생성 시점부터 가상성 여부를 일관되게 전달.
   - PowerShell `Get-NetAdapter` 조회를 통해 Windows NDIS 드라이버가 공인한 `Virtual` 불리언 속성 및 장치 드라이버 상세 설명(`InterfaceDescription`)을 즉각 반영.
@@ -132,7 +132,7 @@
 ### 4.8. GitHub Releases 기반 실시간 자동 업데이트·셀프 교체 및 자동 재실행 Engine (`updater.rs`, `useGitHubUpdate.ts`, `UpdateModal.tsx`)
 - **실시간 비동기 감지 & 5초 자동 업데이트 카운트다운**:
   - 앱 구동 유휴 시점(`requestIdleCallback` / 약 2.2초 후, 1회 전용 가드 `startupCheckDoneRef` 적용) 및 푸터의 [업데이트 확인] 버튼 클릭 시 GitHub REST API(`repos/ahbiyout-all/IpName2/releases/latest`)를 쿼리하여 최신 배포본 버전을 확인.
-  - Semantic Versioning 비교(`isNewerVersion`)로 현재 버전(`v1.16.2`)보다 상위 릴리스가 감지되면 `UpdateModal.tsx`가 열리며, **자동 셀프 업데이트 및 재실행(`autoSelfUpdate`)**이 활성화된 Tauri 프로덕션 환경에서는 5초 자동 카운트다운(일시정지·즉시 실행·취소 가능) 후 업데이트 파이프라인에 자동 진입합니다. (재시작 루프 방지를 위한 10분 동일 버전 재트리거 억제 가드 및 서버 연결 실패 시 주황색 경고 배너 UI 구분 내장)
+  - Semantic Versioning 비교(`isNewerVersion`)로 현재 버전(`v1.16.3`)보다 상위 릴리스가 감지되면 `UpdateModal.tsx`가 열리며, **자동 셀프 업데이트 및 재실행(`autoSelfUpdate`)**이 활성화된 Tauri 프로덕션 환경에서는 5초 자동 카운트다운(일시정지·즉시 실행·취소 가능) 후 업데이트 파이프라인에 자동 진입합니다. (재시작 루프 방지를 위한 10분 동일 버전 재트리거 억제 가드 및 서버 연결 실패 시 주황색 경고 배너 UI 구분 내장)
 - **실행 환경 자동 판별 & 안전한 스테이징 다운로드 (`src-tauri/src/updater.rs`)**:
   - `get_update_environment`: `unins000.exe` 또는 Inno Setup 레지스트리 키를 조회해 `installed`(설치형), `portable-bundle`(`ipname_core.dll` 동반 ZIP), `portable-single`(단일 `.exe`), `dev`(개발 빌드) 환경을 자동 식별.
   - `perform_self_update`: HTTPS 및 GitHub 공식 릴리스 CDN 화이트리스트 URL(`@`/포트/제어문자/백슬래시 차단)만 허용하며, 스폰 사전 취소 체크와 숨김 PowerShell `.NET HttpClient`(동적 `CARGO_PKG_VERSION` UA) 스트리밍 다운로드, 병렬 `stderr` 드레인 및 취소 감시 워치독(`taskkill`)을 통해 `self-update-progress` 진행률(MB/%) 송신 및 즉각 중단을 지원합니다. (`updateGenRef` 직렬화로 취소 직후 재시도 경합 차단)
@@ -145,7 +145,7 @@
   1. **실행 중 앱 강제 종료**: `InitializeSetup()`, `InitializeUninstall()` 및 `CurStepChanged(ssInstall)`에서 `taskkill.exe /F /T`로 실행 중인 `IpName2.exe`/`ipname2.exe`를 즉시 종료해 파일 잠금 충돌 차단.
   2. **기존 설치 감지 시 자동 삭제 진행**: `InitializeSetup()` 내 `#define MyAppGuid` 기반 64/32비트 레지스트리 정밀 조회 후 기존 설치가 감지되면 별도 확인 프롬프트 없이 `/VERYSILENT /NORESTART /SUPPRESSMSGBOXES`로 깨끗하게 자동 삭제 후 진행.
   3. **라이선스 선언**: `DisableWelcomePage=yes`, `DisableProgramGroupPage=yes`, `DisableDirPage=yes`, `DisableReadyPage=yes` 설정과 `LicenseFile=..\LICENSE`로 MIT 라이선스 동의 화면(`wpLicense`) 표시 직후 곧바로 설치 진행.
-  4. **설치 및 프로그램 추가/제거·방화벽 등록**: Unpacked Multi-File 개별 설치(`IpName2.exe`, `ipname_core.dll`, 아이콘, `LICENSE`), `Uninstallable=yes` / `CreateUninstallRegKey=yes` / `VersionInfo*` 기반 Windows **프로그램 추가/제거** 정식 등록 및 Windows 방화벽 인바운드/아웃바운드 규칙(`IpName2`, `IpName2 v1.16.2`) 자동 등록.
+  4. **설치 및 프로그램 추가/제거·방화벽 등록**: Unpacked Multi-File 개별 설치(`IpName2.exe`, `ipname_core.dll`, 아이콘, `LICENSE`), `Uninstallable=yes` / `CreateUninstallRegKey=yes` / `VersionInfo*` 기반 Windows **프로그램 추가/제거** 정식 등록 및 Windows 방화벽 인바운드/아웃바운드 규칙(`IpName2`, `IpName2 v1.16.3`) 자동 등록.
   5. **바탕화면 바로가기 체크 & 6. 앱 실행**: 완료 페이지(`wpFinished`)에 기본 체크된 `[바탕화면 바로가기 만들기]`(`IpName2.lnk`) 체크박스와 `[IpName2 실행]`(`shellexec` UAC 지원) 체크박스를 순서대로 배치.
 - **무인 자동 설치 (Silent Install)**: `/SILENT`, `/VERYSILENT`, `/SUPPRESSMSGBOXES`, `/NORESTART` 옵션 완전 대응.
 
@@ -165,7 +165,7 @@
 ### 5.2. 자동 빌드 스크립트 (`build.bat` / `build.ps1`)
 - 사용자에게 통신용 포트 번호(기본값: 3030) 입력 요청.
 - 종속성 검증, 아이콘 자동 보정(`fix-icon.cjs`), 프론트엔드 빌드, 순수 창작 DLL 컴파일(`native/ipname_core/build.bat`), Tauri 본체 컴파일 진행.
-- `bin/postbuild-rename.cjs`: 빌드 완료 후 실행파일을 `IpName2_v1.16.2.exe`로 자동 명명하고 결과물 폴더(`src-tauri\target\release`)를 탐색기로 자동 오픈.
+- `bin/postbuild-rename.cjs`: 빌드 완료 후 실행파일을 `IpName2_v1.16.3.exe`로 자동 명명하고 결과물 폴더(`src-tauri\target\release`)를 탐색기로 자동 오픈.
 
 ### 5.3. GitHub 핵심 빌드 파일 전용 관리 파이프라인 (`scripts/github/`)
 GitHub 저장소에 소스 코드를 동기화할 때, 빌드에 필요한 핵심 파일만 안전하게 선별하여 관리하는 전용 시스템입니다:
@@ -177,7 +177,7 @@ GitHub 저장소에 소스 코드를 동기화할 때, 빌드에 필요한 핵�
 - **로컬 실행 전용 격리 및 원격 제외**: `git-push.bat` 및 `scripts/git-push.bat`은 로컬 개발자의 푸시 편의를 위한 유틸리티로, `.gitignore`, `.gitkeep-ignore`, `core-manifest.json` 내 `excludedFiles`에 공식 등록되어 GitHub 원격 저장소에는 푸시되지 않도록 철저히 격리됩니다.
 - **다단 동적 버전 자동 추출**: `package.json` ➔ PowerShell ➔ `docs/PATCH_NOTES.md` 최상단 헤더 정규식 파싱.
 - **사전 무결성 검증 (STEP 3)**: 스테이징 직전 `node scripts\github\verify-core-files.cjs --clean`을 자동 호출하여 불필요한 파일이 Git에 포함되는 사고를 원천 차단.
-- **원클릭 자동화**: 추출된 버전(`v1.16.2`)으로 커밋 생성, Git 릴리스 태그 생성, 원격 저장소(`main` 브랜치 및 `--tags`) 푸시 완결.
+- **원클릭 자동화**: 추출된 버전(`v1.16.3`)으로 커밋 생성, Git 릴리스 태그 생성, 원격 저장소(`main` 브랜치 및 `--tags`) 푸시 완결.
 
 ### 5.5. GitHub Actions 릴리스 배포 워크플로 (`.github/workflows/release.yml`)
 - **Node.js 24 런타임 전면 마이그레이션**: GitHub Actions 러너의 Node 20 EOL 정책에 따라 `actions/checkout@v5`, `actions/setup-node@v5`(`cache: 'npm'`), `softprops/action-gh-release@v3`로 전면 승급하고 `FORCE_JAVASCRIPT_ACTIONS_TO_NODE24: true`를 선언하여 런타임 경고 완전 해소.

@@ -456,3 +456,14 @@ This document tracks high-priority features, reliability fixes, and architecture
   3. Query `Get-NetIPAddress -AddressFamily IPv4` `.SkipAsSource` in Phase 2 PowerShell (`psDualScript`) and merge exact OS flags per secondary IP (so legacy unprotected secondary IPs show as `Outbound Allowed` and can be fixed in one click + Apply).
   4. Render a compact `skipAsSource` toggle chip inside each secondary IP header row in `src/components/AdapterItem.tsx` without expanding the `650x920` viewport, add 4-language (`ko/en/ja/zh`) keys, and synchronize PATCH version `1.16.3` across all 10 lockstep targets and documentation.
 - **Validation**: Triple Lockstep version `1.16.3` synchronized across all 10 targets; 6-stage `verify-core-files.cjs` (53 core files), 4-language parity, `compile_applet`, and `lint_applet` verified.
+
+#### [ROADMAP-042] License Definition Audit & 4-Language License/Notice Integration (v1.16.4)
+- **Priority**: P2
+- **Status**: VERIFIED
+- **Target Files**: `src/components/Footer.tsx`, `src/i18n/translations.ts`, `docs/LICENSE_NOTICE.md`, `installer/setup.iss`, `README*.md`, `docs/*`
+- **Description**: Audit project and third-party license definitions across `LICENSE`, `package.json`, `Cargo.toml`, `Footer.tsx`, `translations.ts`, and `docs/LICENSE_NOTICE.md`, eliminate stale startup-overlay copy, complete the 12-component inventory, and apply full 4-language (`ko`/`en`/`ja`/`zh`) MIT license summaries, terms, and component descriptions while extending Inno Setup with official Japanese language support.
+- **Acceptance Criteria**:
+  1. Keep root `LICENSE` as canonical English SPDX MIT text while removing 5 obsolete startup-timer keys and updating `termsPoint1~3`, MIT Permissions/Conditions/Limitations summary, full MIT text toggle, and 12-component localized descriptions across `ko`/`en`/`ja`/`zh` in `translations.ts` and `Footer.tsx`.
+  2. Align the audited 12-component inventory (`IpNameCore Native DLL`, `Tauri & Plugins`, `React`, `Tailwind CSS`, `Lucide React`, `Motion`, `Serde & Serde JSON`, `windows-sys`, `base64 & log`, `Vite`, `TypeScript`, `Jimp`) across `Footer.tsx` and multilingual `docs/LICENSE_NOTICE.md`.
+  3. Add stock Inno Setup 6 `Languages\Japanese.isl` and Japanese `[CustomMessages]` to `installer/setup.iss`, and synchronize PATCH version `1.16.4` across all 10 lockstep targets, multilingual READMEs, and `/docs/*`.
+- **Validation**: Triple Lockstep version `1.16.4` synchronized across all 10 targets; 6-stage `verify-core-files.cjs` (53 core files), 4-language parity, `compile_applet`, and `lint_applet` verified.

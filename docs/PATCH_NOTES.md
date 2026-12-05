@@ -2,6 +2,23 @@
 
 본 문서는 **AhBiYout IpName2**의 버전별 업데이트 및 버그 수정 내역을 기록합니다.
 
+## [v1.16.4] - 2026-12-05
+
+### 1. 라이선스 정의 전수 검토·정비 및 4개 국어(KO/EN/JA/ZH) 다국어 라이선스 UI/문서 적용 (`Footer.tsx`, `translations.ts`, `LICENSE_NOTICE.md`, `setup.iss`)
+* **약관 및 라이선스 정의 감사·정비 (`src/i18n/translations.ts`)**:
+  - 기존 `termsPoint1`/`termsPoint3`에 남아 있던 단일 포터블 한정 문구와 구버전 15초 강제 종료 오버레이 클릭 잔재 문구, 미사용 키 5종(`licenseNoticeWarning`, `licenseNoticeWarningStopped`, `remainingTime`, `agreeAndStart`, `startProgram`)을 제거했습니다.
+  - 루트 [`LICENSE`](../LICENSE)는 GitHub SPDX 및 Inno Setup 호환을 위해 표준 영문 MIT 전문을 유지하되, 사용자용 사용 조건(`termsPoint1~3`)과 MIT 라이선스 요약(허용/준수/면책 사항), 전문 보기 UI, 12종 컴포넌트 역할 설명을 **한국어(`ko`) · 영어(`en`) · 일본어(`ja`) · 중국어(`zh`)** 4개 국어 대칭 키로 완벽 정비했습니다.
+* **정보 & 라이선스 모달 고도화 및 전체 의존성 감사 (`src/components/Footer.tsx`)**:
+  - `package.json`, `src-tauri/Cargo.toml`, `native/ipname_core` 실사 결과를 반영해 누락되었던 **`windows-sys` (`v0.52`)**, **`serde_json` (`v1.0`)**, **Tauri Plugins (`shell`/`process`/`log`)**, **`TypeScript` (`~5.8.2`)**를 포함해 총 **12종 컴포넌트 목록**(네이티브 엔진 / 런타임 / 빌드 도구 구분 배지, SPDX 식별자, 교정된 저작권 표기, 4개 국어 1줄 역할 설명)을 완성했습니다.
+  - 모달 상단에 프로젝트 `SPDX: MIT` 배지와 허용·준수·제한 사항 3단 요약 카드 및 클릭 시 펼쳐지는 **공식 MIT 라이선스 전문 뷰어**를 추가하고, 하드코딩되었던 `STABLE` 레이블을 다국어 키(`editionStableLabel`)로 치환했습니다.
+* **다국어 라이선스 고지서 (`docs/LICENSE_NOTICE.md`) & 인스톨러 다국어 확장 (`installer/setup.iss`)**:
+  - 한국어 전용이었던 `docs/LICENSE_NOTICE.md`를 4개 국어(`KO`/`EN`/`JA`/`ZH`) 섹션 내비게이션, 프로젝트 개요, MIT 요약·사용 조건, 12종 컴포넌트 감사 표 및 공식 MIT 전문 통합 문서로 전면 개편했습니다.
+  - `installer/setup.iss`에 Inno Setup 6 공식 내장 일본어 언어팩(`Languages\Japanese.isl`)과 `[CustomMessages]` 일본어 번역을 추가했습니다.
+* **버전 삼중 동기화 (`v1.16.4`) 및 `/docs` 전수 갱신**:
+  - Semantic Versioning **PATCH** 승급(`1.16.3` ➔ `1.16.4`)을 적용해 10지점 버전 락스텝, 다국어 README 4종, `ROADMAP-042` 및 `/docs/` 기술 문서 전체를 최신 상태로 동기화했습니다.
+
+---
+
 ## [v1.16.3] - 2026-12-04
 
 ### 1. 보조 IP 추가 시 인터넷 끊김 방지를 위한 `SkipAsSource` 기본 보호 및 개별 토글 제어 탑재 (`useSystemConfig.ts`, `AdapterItem.tsx`, `types.ts`, `translations.ts`)

@@ -1,12 +1,12 @@
 # IpName2 개발 명세서 (Development Specifications)
 
-본 문서는 **IpName2 v1.16.3**의 설계 구조, 기술 스택, 빌드 파이프라인, 순수 창작 DLL, 실시간 업데이트 및 GitHub 패키징 자동화를 기록한 개발 지침서입니다. AI 및 개발자가 본 프로젝트를 유지보수하거나 확장할 때 참고할 수 있도록 상세히 기술되었습니다.
+본 문서는 **IpName2 v1.16.4**의 설계 구조, 기술 스택, 빌드 파이프라인, 순수 창작 DLL, 실시간 업데이트 및 GitHub 패키징 자동화를 기록한 개발 지침서입니다. AI 및 개발자가 본 프로젝트를 유지보수하거나 확장할 때 참고할 수 있도록 상세히 기술되었습니다.
 
 ---
 
 ## 1. 프로젝트 개요
-- **프로젝트명**: AhBiYout IpName2 v1.16.3
-- **버전**: v1.16.3 (v1.16-STABLE)
+- **프로젝트명**: AhBiYout IpName2 v1.16.4
+- **버전**: v1.16.4 (v1.16-STABLE)
 - **개발자 / 저작권**: AhBiYout
 - **GitHub 저장소**: [https://github.com/ahbiyout-all/IpName2](https://github.com/ahbiyout-all/IpName2)
 - **공식 구글 블로그**: [https://ahbiyoutvibe.blogspot.com/](https://ahbiyoutvibe.blogspot.com/)
@@ -144,8 +144,8 @@
 - **6단계 표준 설치 흐름 & Windows 프로그램 추가/제거 정식 등록**:
   1. **실행 중 앱 강제 종료**: `InitializeSetup()`, `InitializeUninstall()` 및 `CurStepChanged(ssInstall)`에서 `taskkill.exe /F /T`로 실행 중인 `IpName2.exe`/`ipname2.exe`를 즉시 종료해 파일 잠금 충돌 차단.
   2. **기존 설치 감지 시 자동 삭제 진행**: `InitializeSetup()` 내 `#define MyAppGuid` 기반 64/32비트 레지스트리 정밀 조회 후 기존 설치가 감지되면 별도 확인 프롬프트 없이 `/VERYSILENT /NORESTART /SUPPRESSMSGBOXES`로 깨끗하게 자동 삭제 후 진행.
-  3. **라이선스 선언**: `DisableWelcomePage=yes`, `DisableProgramGroupPage=yes`, `DisableDirPage=yes`, `DisableReadyPage=yes` 설정과 `LicenseFile=..\LICENSE`로 MIT 라이선스 동의 화면(`wpLicense`) 표시 직후 곧바로 설치 진행.
-  4. **설치 및 프로그램 추가/제거·방화벽 등록**: Unpacked Multi-File 개별 설치(`IpName2.exe`, `ipname_core.dll`, 아이콘, `LICENSE`), `Uninstallable=yes` / `CreateUninstallRegKey=yes` / `VersionInfo*` 기반 Windows **프로그램 추가/제거** 정식 등록 및 Windows 방화벽 인바운드/아웃바운드 규칙(`IpName2`, `IpName2 v1.16.3`) 자동 등록.
+  3. **라이선스 선언**: `DisableWelcomePage=yes`, `DisableProgramGroupPage=yes`, `DisableDirPage=yes`, `DisableReadyPage=yes` 설정과 `LicenseFile=..\LICENSE`로 MIT 라이선스 동의 화면(`wpLicense`) 표시 직후 곧바로 설치 진행. (Inno Setup 6 공식 언어팩 한국어·영어·일본어 지원)
+  4. **설치 및 프로그램 추가/제거·방화벽 등록**: Unpacked Multi-File 개별 설치(`IpName2.exe`, `ipname_core.dll`, 아이콘, `LICENSE`), `Uninstallable=yes` / `CreateUninstallRegKey=yes` / `VersionInfo*` 기반 Windows **프로그램 추가/제거** 정식 등록 및 Windows 방화벽 인바운드/아웃바운드 규칙(`IpName2`, `IpName2 v1.16.4`) 자동 등록.
   5. **바탕화면 바로가기 체크 & 6. 앱 실행**: 완료 페이지(`wpFinished`)에 기본 체크된 `[바탕화면 바로가기 만들기]`(`IpName2.lnk`) 체크박스와 `[IpName2 실행]`(`shellexec` UAC 지원) 체크박스를 순서대로 배치.
 - **무인 자동 설치 (Silent Install)**: `/SILENT`, `/VERYSILENT`, `/SUPPRESSMSGBOXES`, `/NORESTART` 옵션 완전 대응.
 
@@ -165,7 +165,7 @@
 ### 5.2. 자동 빌드 스크립트 (`build.bat` / `build.ps1`)
 - 사용자에게 통신용 포트 번호(기본값: 3030) 입력 요청.
 - 종속성 검증, 아이콘 자동 보정(`fix-icon.cjs`), 프론트엔드 빌드, 순수 창작 DLL 컴파일(`native/ipname_core/build.bat`), Tauri 본체 컴파일 진행.
-- `bin/postbuild-rename.cjs`: 빌드 완료 후 실행파일을 `IpName2_v1.16.3.exe`로 자동 명명하고 결과물 폴더(`src-tauri\target\release`)를 탐색기로 자동 오픈.
+- `bin/postbuild-rename.cjs`: 빌드 완료 후 실행파일을 `IpName2_v1.16.4.exe`로 자동 명명하고 결과물 폴더(`src-tauri\target\release`)를 탐색기로 자동 오픈.
 
 ### 5.3. GitHub 핵심 빌드 파일 전용 관리 파이프라인 (`scripts/github/`)
 GitHub 저장소에 소스 코드를 동기화할 때, 빌드에 필요한 핵심 파일만 안전하게 선별하여 관리하는 전용 시스템입니다:
@@ -177,7 +177,7 @@ GitHub 저장소에 소스 코드를 동기화할 때, 빌드에 필요한 핵�
 - **로컬 실행 전용 격리 및 원격 제외**: `git-push.bat` 및 `scripts/git-push.bat`은 로컬 개발자의 푸시 편의를 위한 유틸리티로, `.gitignore`, `.gitkeep-ignore`, `core-manifest.json` 내 `excludedFiles`에 공식 등록되어 GitHub 원격 저장소에는 푸시되지 않도록 철저히 격리됩니다.
 - **다단 동적 버전 자동 추출**: `package.json` ➔ PowerShell ➔ `docs/PATCH_NOTES.md` 최상단 헤더 정규식 파싱.
 - **사전 무결성 검증 (STEP 3)**: 스테이징 직전 `node scripts\github\verify-core-files.cjs --clean`을 자동 호출하여 불필요한 파일이 Git에 포함되는 사고를 원천 차단.
-- **원클릭 자동화**: 추출된 버전(`v1.16.3`)으로 커밋 생성, Git 릴리스 태그 생성, 원격 저장소(`main` 브랜치 및 `--tags`) 푸시 완결.
+- **원클릭 자동화**: 추출된 버전(`v1.16.4`)으로 커밋 생성, Git 릴리스 태그 생성, 원격 저장소(`main` 브랜치 및 `--tags`) 푸시 완결.
 
 ### 5.5. GitHub Actions 릴리스 배포 워크플로 (`.github/workflows/release.yml`)
 - **Node.js 24 런타임 전면 마이그레이션**: GitHub Actions 러너의 Node 20 EOL 정책에 따라 `actions/checkout@v5`, `actions/setup-node@v5`(`cache: 'npm'`), `softprops/action-gh-release@v3`로 전면 승급하고 `FORCE_JAVASCRIPT_ACTIONS_TO_NODE24: true`를 선언하여 런타임 경고 완전 해소.
@@ -193,4 +193,4 @@ GitHub 저장소에 소스 코드를 동기화할 때, 빌드에 필요한 핵�
 ---
 
 ## 6. 라이선스 및 배포 고지사항 (License Notice)
-본 소프트웨어는 포터블 단일 실행 파일 및 인스톨러 형태로 자유롭게 복제 및 배포할 수 있으며, 이와 관련된 오픈소스 라이선스 고지사항은 루트 디렉터리의 `/LICENSE` 및 `/docs/LICENSE_NOTICE.md`에 자세히 기술되어 있습니다. (MIT License 기반)
+본 소프트웨어는 MIT 라이선스 하에 설치본(`_Setup.exe`), 포터블(`_Portable.exe`/`.zip`), 소스 코드 형태로 자유롭게 사용·수정·복제 및 배포할 수 있으며, 4개 국어(KO/EN/JA/ZH) 사용 조건·MIT 요약·12종 오픈소스 컴포넌트 감사 목록은 루트 `/LICENSE`, 앱 하단 정보 모달(`Footer.tsx`), 그리고 `/docs/LICENSE_NOTICE.md`에 상세히 기술되어 있습니다.

@@ -5,9 +5,10 @@ import { useLanguage } from '../contexts/LanguageContext';
 interface CopyButtonProps {
   textToCopy: string;
   className?: string;
+  disabled?: boolean;
 }
 
-export const CopyButton: React.FC<CopyButtonProps> = ({ textToCopy, className = '' }) => {
+export const CopyButton: React.FC<CopyButtonProps> = ({ textToCopy, className = '', disabled = false }) => {
   const { t } = useLanguage();
   const [copied, setCopied] = useState(false);
   const timerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
@@ -63,7 +64,8 @@ export const CopyButton: React.FC<CopyButtonProps> = ({ textToCopy, className = 
   return (
     <button
       onClick={handleCopy}
-      className={`p-1 text-text-muted hover:text-primary transition-colors rounded-md hover:bg-[var(--input-bg)] ${className}`}
+      disabled={disabled || !textToCopy}
+      className={`p-1 text-text-muted hover:text-primary transition-colors rounded-md hover:bg-[var(--input-bg)] disabled:opacity-35 disabled:cursor-not-allowed ${className}`}
       title={t('copyToClipboard')}
       type="button"
     >

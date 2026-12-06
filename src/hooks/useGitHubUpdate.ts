@@ -4,7 +4,7 @@ import { useLanguage } from '../contexts/LanguageContext';
 import { isTauriEnv } from '../lib/powershell';
 import type { InstallEnvironmentInfo, SelfUpdateStage, UpdateProgressEvent } from '../types';
 
-export const CURRENT_VERSION = '1.16.6';
+export const CURRENT_VERSION = '1.16.7';
 export const GITHUB_OWNER = 'ahbiyout-all';
 export const GITHUB_REPO = 'IpName2';
 export const GITHUB_REPO_URL = `https://github.com/${GITHUB_OWNER}/${GITHUB_REPO}`;
@@ -183,7 +183,7 @@ export function useGitHubUpdate(
         }
       }
 
-      if (release.downloadUrl && release.downloadUrl.endsWith('.exe')) {
+      if (release.downloadUrl && /\.exe(\?.*)?$/i.test(release.downloadUrl)) {
         const isSetup = /setup/i.test(release.downloadUrl);
         return {
           url: release.downloadUrl,
@@ -198,7 +198,16 @@ export function useGitHubUpdate(
   const startSelfUpdate = useCallback(async () => {
     if (isUpdatingRef.current || !rawRelease) return;
 
-    const targetAsset = resolveBestTargetAsset(rawRelease, installEnv);
+    let effectiveEnv = installEnvRef.current;
+    if (isTauriEnv() && !effectiveEnv) {
+      try {
+        const { invoke } = await import('@tauri-apps/api/core');
+        effectiveEnv = await invoke<InstallEnvironmentInfo>('get_update_environment');
+        if (isMountedRef.current) setInstallEnv(effectiveEnv);
+      } catch {}
+    }
+
+    const targetAsset = resolveBestTargetAsset(rawRelease, effectiveEnv);
     if (!targetAsset) {
       setUpdateStage('error');
       setUpdateError(t('updateStageError'));
@@ -228,7 +237,7 @@ export function useGitHubUpdate(
       return;
     }
 
-    if (installEnv?.isDevBuild) {
+    if (effectiveEnv?.isDevBuild) {
       setUpdateStage('error');
       setUpdateError(t('selfUpdateDevBuildBlocked'));
       return;
@@ -270,6 +279,12 @@ export function useGitHubUpdate(
             setUpdateStage('relaunching');
             safeStorage.setItem(LAST_SELF_UPDATED_VER_KEY, rawRelease.version);
             safeStorage.setItem(LAST_SELF_UPDATED_AT_KEY, String(Date.now()));
+          } else if (p.stage === 'cancelled') {
+            setUpdateStage('idle');
+            setUpdateError(null);
+          } else if (p.stage === 'error') {
+            setUpdateStage('error');
+            setUpdateError(p.detail || t('updateStageError'));
           }
         });
 
@@ -313,7 +328,7 @@ export function useGitHubUpdate(
         activeUpdatePromiseRef.current = null;
       }
     }
-  }, [rawRelease, installEnv, resolveBestTargetAsset, t]);
+  }, [rawRelease, resolveBestTargetAsset, t]);
 
   const pauseCountdown = useCallback(() => {
     setCountdownSeconds(null);
@@ -364,6 +379,10 @@ export function useGitHubUpdate(
 
     setIsChecking(true);
     setStatusKey(null);
+    if (manual && updateStageRef.current === 'error') {
+      setUpdateStage('idle');
+      setUpdateError(null);
+    }
     const timeoutId = setTimeout(() => controller.abort(), 6000);
     try {
       const response = await fetch(
@@ -380,6 +399,8 @@ export function useGitHubUpdate(
 
       if (!response.ok) {
         if (response.status === 404) {
+          setUpdateAvailable(false);
+          setRawRelease(null);
           if (manual) {
             setStatusKey('no_releases');
             setIsModalOpen(true);
@@ -398,10 +419,10 @@ export function useGitHubUpdate(
       const assets: ReleaseAsset[] = Array.isArray(data.assets) ? data.assets : [];
       const setupAsset =
         assets.find((a) => /setup.*\.exe$/i.test(a.name)) ||
-        assets.find((a) => (a.name.endsWith('.exe') && !/portable/i.test(a.name)) || a.name.endsWith('.msi'));
+        assets.find((a) => (/\.exe$/i.test(a.name) && !/portable/i.test(a.name)) || /\.msi$/i.test(a.name));
       const portableExeAsset = assets.find((a) => /portable.*\.exe$/i.test(a.name));
       const portableZipAsset = assets.find((a) => /portable.*\.zip$/i.test(a.name));
-      const fallbackExeAsset = assets.find((a) => a.name.endsWith('.exe'));
+      const fallbackExeAsset = assets.find((a) => /\.exe$/i.test(a.name));
 
       const downloadUrl =
         setupAsset?.browser_download_url ||

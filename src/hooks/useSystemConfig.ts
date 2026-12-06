@@ -296,8 +296,8 @@ export function isVirtualAdapter(name: string, type?: string, description?: stri
   return (
     combined.includes('가상') ||
     combined.includes('virtual') ||
-    combined.startsWith('vethernet') ||
-    combined.startsWith('vswitch') ||
+    combined.includes('vethernet') ||
+    combined.includes('vswitch') ||
     combined.includes('hyper-v') ||
     combined.includes('vmware') ||
     combined.includes('vmnet') ||
@@ -1685,15 +1685,21 @@ try {
         }
       } else {
         // Web Preview Mock
-        dirtyAdapterIdsRef.current.delete(adapterId);
         const nextAdapters = adaptersRef.current.map(a => a.id === adapter.id ? {
           ...a,
           isEnabled: newEnabled,
           status: (newEnabled ? (a.ipAddress ? 'Connected' : 'Disconnected') : 'Disabled') as NetworkAdapter['status']
         } : a);
         setAdaptersState(nextAdapters);
-        setOriginalAdapters(nextAdapters);
-        saveStartupSnapshot(systemInfo, nextAdapters);
+        setOriginalAdapters(prev => {
+          const nextOrig = prev.map(a => a.id === adapter.id ? {
+            ...a,
+            isEnabled: newEnabled,
+            status: (newEnabled ? (a.ipAddress ? 'Connected' : 'Disconnected') : 'Disabled') as NetworkAdapter['status']
+          } : a);
+          saveStartupSnapshot(systemInfo, nextOrig);
+          return nextOrig;
+        });
         showToast(newEnabled ? t('adapterEnabledSuccess') : t('adapterDisabledSuccess'), 'success');
       }
     } catch (err) {
@@ -1818,8 +1824,14 @@ try {
           ipv6Enabled: nextIpv6
         } : a);
         setAdaptersState(nextAdapters);
-        setOriginalAdapters(nextAdapters);
-        saveStartupSnapshot(systemInfo, nextAdapters);
+        setOriginalAdapters(prev => {
+          const nextOrig = prev.map(a => a.id === adapter.id ? {
+            ...a,
+            ipv6Enabled: nextIpv6
+          } : a);
+          saveStartupSnapshot(systemInfo, nextOrig);
+          return nextOrig;
+        });
         showToast(
           (nextIpv6 ? t('ipv6EnabledToast') : t('ipv6DisabledToast')).replace('{name}', adapter.name),
           'success'

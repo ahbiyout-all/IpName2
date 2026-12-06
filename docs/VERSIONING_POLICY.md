@@ -77,6 +77,7 @@
   - 라이선스 정의 전수 감사·구버전 잔재 문구 정리, 12종 컴포넌트 목록 완성, 인앱 MIT 요약/전문 뷰어 및 `docs/LICENSE_NOTICE.md` 4개 국어(KO/EN/JA/ZH) 다국어 적용·인스톨러 일본어 언어팩 추가 (v1.16.4)
   - Windows 11 Fluent 글래스 신규 `IpName2` 앱 아이콘(시안 A) 적용, 멀티 해상도 `.ico`/`favicon.ico` 재생성 및 손상되었던 `src-tauri/icons/*.png` 14종 헤더 전면 복구 (v1.16.5)
   - 11차 자아성찰 및 심층 감사(`Invoke-NetStep` `netsh` 종료 코드 검증·작업 그룹 단독 저장, `SubnetMaskSelector` 포커스 트랩 및 DHCP MAC 복사 복구, 업데이터 오류 이벤트·조기 잠금 해제·`$setupProc.ExitCode` 검증, `useRealIp` 캐시 타임스탬프, Rust/C99 하이픈 MAC OUI 정규화 및 `/docs` 전수 동기화) (v1.16.6)
+  - 12차 자아성찰 및 심층 감사(`updater.rs` 스테이징/설치 직전 취소 이중 검사, `windows_native.rs`·`useSystemConfig.ts` 가상 어댑터 시그니처 통일·MAC 포맷 정규화·모의 토글 편집 보존, `useGitHubUpdate.ts` 대소문자 무관 에셋 매칭·온디맨드 `installEnv` 조회·상태 초기화, `useRealIp.ts` 엄격 IP 리터럴 검증·PowerShell 가드, `ConfirmModal`/`CopyButton` 접근성·빈 값 비활성화 및 `/docs` 전수 동기화) (v1.16.7)
   - 배치 스크립트 특수문자(`&`) 구문 오류 방지 및 CMD 중첩 괄호 파싱 결함 해결
 
 ---

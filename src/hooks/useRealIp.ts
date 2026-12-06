@@ -16,6 +16,19 @@ interface CachedRealIp {
   timestamp: number;
 }
 
+function isValidPublicIpLiteral(raw: unknown): raw is string {
+  if (typeof raw !== 'string') return false;
+  const s = raw.trim();
+  if (!s || s.length > 45) return false;
+  if (/^(?:\d{1,3}\.){3}\d{1,3}$/.test(s)) {
+    return s.split('.').every((oct) => {
+      const n = Number(oct);
+      return Number.isInteger(n) && n >= 0 && n <= 255 && oct === String(n);
+    });
+  }
+  return /^[0-9a-fA-F:]+$/.test(s) && s.includes(':');
+}
+
 export function useRealIp() {
   const { language, t } = useLanguage();
   const localeTag = language === 'ko' ? 'ko-KR' : language === 'ja' ? 'ja-JP' : language === 'zh' ? 'zh-CN' : 'en-US';
@@ -108,8 +121,8 @@ export function useRealIp() {
         safeFetch('https://api.ipify.org?format=json', 3000)
       ]);
 
-      if (ipwhoData && ipwhoData.success !== false && ipwhoData.ip) {
-        resolvedIp = ipwhoData.ip;
+      if (ipwhoData && ipwhoData.success !== false && isValidPublicIpLiteral(ipwhoData.ip)) {
+        resolvedIp = ipwhoData.ip.trim();
         resolvedIsp = ipwhoData.connection?.isp || ipwhoData.connection?.org;
         resolvedCountry = ipwhoData.country;
         resolvedCity = ipwhoData.city;
@@ -118,8 +131,8 @@ export function useRealIp() {
         }
       }
 
-      if (ipifyData && ipifyData.ip) {
-        resolvedIpv4 = ipifyData.ip;
+      if (ipifyData && isValidPublicIpLiteral(ipifyData.ip)) {
+        resolvedIpv4 = ipifyData.ip.trim();
         // Prioritize IPv4 if resolvedIp is empty or IPv6
         if (!resolvedIp || resolvedIp.includes(':')) {
           resolvedIp = resolvedIpv4;
@@ -129,16 +142,16 @@ export function useRealIp() {
       // 3. Fallback: api64.ipify.org
       if (!resolvedIp) {
         const ipify64 = await safeFetch('https://api64.ipify.org?format=json', 3000);
-        if (ipify64?.ip) {
-          resolvedIp = ipify64.ip;
+        if (ipify64 && isValidPublicIpLiteral(ipify64.ip)) {
+          resolvedIp = ipify64.ip.trim();
         }
       }
 
       // 4. Fallback: ipapi.co
       if (!resolvedIp || !resolvedIsp) {
         const ipapiData = await safeFetch('https://ipapi.co/json/', 3000);
-        if (ipapiData && ipapiData.ip) {
-          if (!resolvedIp) resolvedIp = ipapiData.ip;
+        if (ipapiData && isValidPublicIpLiteral(ipapiData.ip)) {
+          if (!resolvedIp) resolvedIp = ipapiData.ip.trim();
           if (!resolvedIsp) resolvedIsp = ipapiData.org;
           if (!resolvedCountry) resolvedCountry = ipapiData.country_name;
           if (!resolvedCity) resolvedCity = ipapiData.city;
@@ -149,12 +162,13 @@ export function useRealIp() {
       if (!resolvedIp && isTauriEnv()) {
         try {
           const psResult = await executePowerShell(
-            `try { (Invoke-RestMethod -Uri 'https://api.ipify.org' -TimeoutSec 3).Trim() } catch { (curl.exe -s --max-time 3 https://api.ipify.org).Trim() }`,
+            `$ErrorActionPreference = 'SilentlyContinue'; try { $r = Invoke-RestMethod -Uri 'https://api.ipify.org' -TimeoutSec 3; if ($r) { ([string]$r).Trim() } } catch { try { $c = curl.exe -s --max-time 3 https://api.ipify.org; if ($c) { ([string]$c).Trim() } } catch {} }`,
             false
           );
-          if (psResult.stdout && psResult.stdout.trim().length > 0) {
-            resolvedIp = psResult.stdout.trim();
-            resolvedIpv4 = resolvedIp;
+          const candidate = (psResult.stdout || '').trim();
+          if (isValidPublicIpLiteral(candidate)) {
+            resolvedIp = candidate;
+            resolvedIpv4 = candidate;
           }
         } catch {}
       }

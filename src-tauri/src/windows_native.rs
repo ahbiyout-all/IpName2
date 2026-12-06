@@ -494,9 +494,10 @@ fn is_virtual_signature(name_lower: &str, desc_lower: &str, mac_upper: &str, is_
         || desc_lower.contains("가상")
         || name_lower.contains("virtual")
         || desc_lower.contains("virtual")
-        || name_lower.starts_with("vethernet")
-        || name_lower.starts_with("vswitch")
-        || desc_lower.starts_with("vswitch")
+        || name_lower.contains("vethernet")
+        || desc_lower.contains("vethernet")
+        || name_lower.contains("vswitch")
+        || desc_lower.contains("vswitch")
         || name_lower.contains("hyper-v")
         || desc_lower.contains("hyper-v")
         || name_lower.contains("vmware")
@@ -531,6 +532,7 @@ fn is_virtual_signature(name_lower: &str, desc_lower: &str, mac_upper: &str, is_
         || desc_lower.contains("radmin")
         || name_lower.contains("anyconnect")
         || desc_lower.contains("anyconnect")
+        || name_lower.contains("cisco")
         || desc_lower.contains("cisco")
         || name_lower.contains("fortinet")
         || desc_lower.contains("fortinet")
@@ -538,7 +540,9 @@ fn is_virtual_signature(name_lower: &str, desc_lower: &str, mac_upper: &str, is_
         || desc_lower.contains("globalprotect")
         || name_lower.contains("vpn")
         || desc_lower.contains("vpn")
+        || name_lower.contains("virtio")
         || desc_lower.contains("virtio")
+        || name_lower.contains("ndis virtual")
         || desc_lower.contains("ndis virtual")
 }
 
@@ -1557,8 +1561,8 @@ pub fn check_ip_conflict_native(target_ip: &str, source_ip: Option<&str>, own_ma
                 if clean_own.len() == 12 && clean_detected == clean_own {
                     return Ok(IpConflictResult {
                         is_conflict: false,
-                        conflicting_mac: mac_str,
-                        message: format!("✓ [현재 어댑터] 해당 IP({})는 현재 본인 랜카드(MAC: {})에 할당된 정상 주소이며, 외부 충돌이 없습니다.", target_ip, own),
+                        conflicting_mac: mac_str.clone(),
+                        message: format!("✓ [현재 어댑터] 해당 IP({})는 현재 본인 랜카드(MAC: {})에 할당된 정상 주소이며, 외부 충돌이 없습니다.", target_ip, mac_str),
                     });
                 }
             }
@@ -1745,9 +1749,10 @@ pub fn distinguish_adapter_native(name: &str, desc: &str, mac: &str, if_type: u3
         || desc_lower.contains("가상")
         || name_lower.contains("virtual")
         || desc_lower.contains("virtual")
-        || name_lower.starts_with("vethernet")
-        || name_lower.starts_with("vswitch")
-        || desc_lower.starts_with("vswitch")
+        || name_lower.contains("vethernet")
+        || desc_lower.contains("vethernet")
+        || name_lower.contains("vswitch")
+        || desc_lower.contains("vswitch")
         || name_lower.contains("hyper-v")
         || desc_lower.contains("hyper-v")
         || name_lower.contains("vmware")
@@ -1782,6 +1787,7 @@ pub fn distinguish_adapter_native(name: &str, desc: &str, mac: &str, if_type: u3
         || desc_lower.contains("radmin")
         || name_lower.contains("anyconnect")
         || desc_lower.contains("anyconnect")
+        || name_lower.contains("cisco")
         || desc_lower.contains("cisco")
         || name_lower.contains("fortinet")
         || desc_lower.contains("fortinet")
@@ -1789,7 +1795,9 @@ pub fn distinguish_adapter_native(name: &str, desc: &str, mac: &str, if_type: u3
         || desc_lower.contains("globalprotect")
         || name_lower.contains("vpn")
         || desc_lower.contains("vpn")
+        || name_lower.contains("virtio")
         || desc_lower.contains("virtio")
+        || name_lower.contains("ndis virtual")
         || desc_lower.contains("ndis virtual");
 
     if is_virtual {

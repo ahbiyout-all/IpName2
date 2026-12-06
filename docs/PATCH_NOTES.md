@@ -2,6 +2,23 @@
 
 본 문서는 **AhBiYout IpName2**의 버전별 업데이트 및 버그 수정 내역을 기록합니다.
 
+## [v1.16.7] - 2026-12-06
+
+### 1. 12차 자아성찰(Self-Reflection & Deep Audit) 전 계층 결함 수정 및 문서 정합성 강화
+* **업데이터 취소 경계 Race Condition 차단 & 에셋·환경 판별 안정화 (`src-tauri/src/updater.rs`, `src/hooks/useGitHubUpdate.ts`)**:
+  - `updater.rs`의 `perform_self_update`에서 다운로드 완료 후 `"verifying"` 진입 직전과 `fs::rename` 스테이징 직후(`"installing"`·`apply_update.ps1` 실행 직전)에 `UPDATE_CANCELLED` 플래그를 이중 재검사해, 취소 요청 직후 설치기가 기동되는 경합을 원천 차단하고 스테이징 디렉터리를 안전하게 정리한 뒤 `"cancelled"` 이벤트를 송신하도록 보강했습니다.
+  - `useGitHubUpdate.ts`의 릴리스 에셋 매칭(`resolveBestTargetAsset`·`checkUpdate`)을 대소문자 무관 정규식(`/\.exe$/i`, `/\.msi$/i`)으로 확장하고, `startSelfUpdate` 호출 시 `installEnvRef.current`가 비어 있으면 Tauri `get_update_environment`를 온디맨드 조회해 초기화 직후 수동 실행 경합을 해소했습니다. 또한 `'cancelled'`/`'error'` 이벤트 처리와 수동 재조회·HTTP 404(`no_releases`) 시 잔존 오류·업데이트 상태 초기화를 보완했습니다.
+* **Win32/C99/TS 가상 어댑터 판별 정합성 통일 & MAC 포맷·모의 상태 보존 교정 (`windows_native.rs`, `useSystemConfig.ts`)**:
+  - `src-tauri/src/windows_native.rs`의 `is_virtual_signature` 및 `distinguish_adapter_native`가 `cisco`, `vethernet`, `vswitch`, `virtio`, `ndis virtual` 토큰을 어댑터 이름과 설명 양쪽에서 대소문자 무관하게 탐지하도록 C99 DLL 및 프론트엔드 규칙과 일치시켰으며, `check_ip_conflict_native` 자체 충돌 메시지의 MAC 표기를 표준 대문자 콜론 형식(`mac_str`)으로 정규화했습니다.
+  - `useSystemConfig.ts`의 `isVirtualAdapter`에서 `vethernet`/`vswitch` 검사를 `startsWith`에서 `includes`로 확장해 접두사 변형 가상 어댑터 누락을 방지하고, 웹 미리보기 모의 환경에서 `toggleAdapterEnabled`/`toggleAdapterIpv6` 실행 시 `dirtyAdapterIdsRef`를 초기화하거나 미저장 편집 값을 `originalAdapters`에 덮어쓰지 않고 해당 상태 플래그만 부분 갱신하도록 교정했습니다.
+* **리얼 IP 캡티브 포털 오표기 차단 & UI 접근성·비활성 상태 보호 (`useRealIp.ts`, `ConfirmModal.tsx`, `CopyButton.tsx`, `AdapterItem.tsx`, `SystemSection.tsx`)**:
+  - `useRealIp.ts`에 엄격 IPv4/IPv6 리터럴 검증기(`isValidPublicIpLiteral`)를 도입해 캡티브 포털 HTML이나 오류 응답 문자열이 공인 IP로 표시·캐시되는 현상을 차단하고, PowerShell 폴백 스크립트에 `$ErrorActionPreference = 'SilentlyContinue'`·널 체크·중첩 `try/catch`를 적용해 조회 중단 위험을 제거했습니다.
+  - `ConfirmModal.tsx`에 백드롭 클릭 닫기(`e.target === e.currentTarget`)와 닫기 버튼 `aria-label`을 추가하고, `CopyButton.tsx`에 `disabled` 속성을 도입해 `AdapterItem.tsx`(빈 MAC) 및 `SystemSection.tsx`(빈 컴퓨터 이름)에서 빈 값 복사 클릭을 비활성화했습니다.
+* **버전 삼중 동기화 (`v1.16.7`) 및 `/docs` 전수 갱신**:
+  - Semantic Versioning **PATCH** 승급(`1.16.6` ➔ `1.16.7`)을 적용해 10지점 버전 락스텝, 다국어 README 4종, `ROADMAP-045` 및 `/docs/` 기술 문서 전체를 최신 상태로 동기화했습니다.
+
+---
+
 ## [v1.16.6] - 2026-12-05
 
 ### 1. 11차 자아성찰(Self-Reflection & Deep Audit) 전 계층 결함 수정 및 문서 정합성 강화

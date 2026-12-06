@@ -1,6 +1,6 @@
 # IpNameCore 순수 창작 DLL 명세서 (DLL Specification)
 
-본 문서는 **AhBiYout IpName2 v1.16.6**에 탑재된 순수 창작 네이티브 동적 링크 라이브러리인 **`ipname_core.dll` (IpNameCore Native Engine)**의 동작 원리, C-ABI 인터페이스 명세, 빌드 파이프라인 및 기존 시스템 DLL과의 연동 개선 사항을 기술한 공식 문서입니다.
+본 문서는 **AhBiYout IpName2 v1.16.7**에 탑재된 순수 창작 네이티브 동적 링크 라이브러리인 **`ipname_core.dll` (IpNameCore Native Engine)**의 동작 원리, C-ABI 인터페이스 명세, 빌드 파이프라인 및 기존 시스템 DLL과의 연동 개선 사항을 기술한 공식 문서입니다.
 
 ---
 
@@ -10,7 +10,7 @@
 | :--- | :--- |
 | **모듈 명칭** | `ipname_core.dll` (IpNameCore Native Engine) |
 | **설계 목적** | 외부 프로세스(`cmd.exe`, `powershell.exe`) 구동 오버헤드를 100% 제거하고, 인프로세스(In-Process) 메모리 수준에서 초정밀 네트워크 진단, 물리/가상 어댑터 완벽 판별, Layer-2 ARP IP 충돌 감지 및 자체 MAC 오탐 방지(Whitelist), TCP 포트 진단 및 서브넷 연산 수행 |
-| **버전** | v1.16.6 (IpName2 v1.16.6 정식 탑재) |
+| **버전** | v1.16.7 (IpName2 v1.16.7 정식 탑재) |
 | **아키텍처** | Windows x64 / x86 호환 C-ABI (`__stdcall` / `__cdecl`) |
 | **표준 규격** | ISO C99 / Win32 Native API |
 | **의존성** | 독립 실행형 (Zero External Dependencies, Windows OS 표준 `ws2_32.dll`, `iphlpapi.dll`만 동적 링킹) |
@@ -295,8 +295,9 @@ IPNAME_API IpNameStatus IPNAME_CALL IpName_DistinguishAdapter(
 
 IpName2 프로젝트에서 사용하는 기존 Windows 시스템 DLL 및 내부 C/Rust 계층의 호출 내역을 정밀 감사한 결과는 다음과 같습니다:
 
-| 모듈 / DLL | 호출 함수 / 위치 | 기존 잠재적 결함 및 오류 | 개선 및 해결 조치 (v1.9.0 ~ v1.16.6) |
+| 모듈 / DLL | 호출 함수 / 위치 | 기존 잠재적 결함 및 오류 | 개선 및 해결 조치 (v1.9.0 ~ v1.16.7) |
 | :--- | :--- | :--- | :--- |
+| **`windows_native.rs`** | `is_virtual_signature` / `distinguish_adapter_native` / `check_ip_conflict_native` | `cisco`/`vethernet`/`vswitch`/`virtio`/`ndis virtual` 토큰 일부 누락으로 C99 DLL과 미세 편차가 있었으며, 자체 충돌 메시지 MAC이 입력 문자열 원형(`own`)으로 반환되던 불일치 | Rust·C99·TS 간 가상 시그니처 매칭 100% 통일 및 자체 충돌 응답 MAC을 표준 대문자 콜론 형식(`mac_str`)으로 정규화(v1.16.7) |
 | **`windows_native.rs` / `ipname_core.dll`** | `is_hypervisor_mac_oui` / `IpName_CheckIpConflictEx` | Windows 하이픈 구분 MAC 문자열(`00-15-5D-...`) 입력 시 Rust `starts_with("00:15:5D")` 및 C99 모의 자체 MAC 비교가 누락될 수 있는 불일치 | Rust `is_hypervisor_mac_oui` hex 6자리 정규화 판별 도입 및 C99 `mac_oui_matches` 모의 MAC 비교 정규화 적용(v1.16.6) |
 | **`ipname_core.dll` / `ws2_32.dll`** | `IpName_CheckTcpPort` | `select()` 쓰기 가능 신호만 검사할 경우 VPN/LSP 계층에서 비동기 연결 거부(`ECONNREFUSED`) 시 개방으로 오탐할 위험 | `getsockopt(s, SOL_SOCKET, SO_ERROR, ...)` 실제 소켓 오류 코드 이중 검증 및 `except_fds` 상세 오류 메시지 반환 추가(v1.16.2) |
 | **`windows_native.rs` / `ipname_core.dll`** | `get_adapters_native` / `ping_ipv4_native` / `IpName_DistinguishAdapter` | Hyper-V `vSwitch`가 필터로 제외되어 가상 탭에서 누락될 위험, C99/Rust 간 `wifi`/`wlan`/`802.11`/`무선` 토큰 불일치 및 `IcmpSendEcho` 실패 시 `IcmpCloseHandle` 후 `GetLastError` 유실 위험 | `vswitch` 필터 제거로 `Virtual` 정상 분류, C99·Rust·TS 간 Wi-Fi/루프백 토큰 통일 및 `IcmpCloseHandle` 이전 `GetLastError()` 포착 적용(v1.13.15) |

@@ -491,3 +491,15 @@ This document tracks high-priority features, reliability fixes, and architecture
   4. Normalize hyphenated MAC strings in `windows_native.rs` (`is_hypervisor_mac_oui`) and `ipname_core.c` (`mac_oui_matches`), align `1.16.6` across build scripts/10 lockstep targets/4-language READMEs/`docs/*`, and verify `verify-core-files.cjs --clean`, `compile_applet`, and `lint_applet`.
 - **Validation**: 4-language (`ko/en/ja/zh`) 258-key translation parity verified; Triple Lockstep version `1.16.6` synchronized across all 10 targets; 6-stage `verify-core-files.cjs` (53 core files), `compile_applet`, and `lint_applet` verified.
 
+#### [ROADMAP-045] Round 12 Self-Reflection & Deep Audit: Updater Cancel Race Guard, Win32/C99/TS Adapter Parity, Real IP Validation & UI Accessibility (v1.16.7)
+- **Priority**: P1
+- **Status**: VERIFIED
+- **Target Files**: `src-tauri/src/{updater,windows_native}.rs`, `src/hooks/{useSystemConfig,useGitHubUpdate,useRealIp}.ts`, `src/components/{ConfirmModal,CopyButton,AdapterItem,SystemSection}.tsx`, `docs/*`, `README*.md`
+- **Description**: Execute Round 12 Self-Reflection & Deep Audit across Rust backend, Win32 adapter detection, React hooks, and UI components to close late updater cancellation races, restore Win32/C99/TS virtual adapter signature parity, reject captive-portal non-IP strings in `useRealIp`, prevent mock state corruption on adapter toggles, and tighten modal/copy accessibility.
+- **Acceptance Criteria**:
+  1. Re-check `UPDATE_CANCELLED` before `"verifying"` and immediately after `fs::rename` before `"installing"`/`apply_update.ps1` spawn in `updater.rs`, cleaning `stage_dir` on late cancellation.
+  2. Align `windows_native.rs` (`is_virtual_signature`, `distinguish_adapter_native`) with C99/TS tokens (`cisco`, `vethernet`, `vswitch`, `virtio`, `ndis virtual`), normalize `check_ip_conflict_native` MAC output to uppercase colon `mac_str`, expand `useSystemConfig.ts` `vethernet`/`vswitch` checks to `includes()`, and preserve dirty edits/refs during Web Preview mock `toggleAdapterEnabled`/`toggleAdapterIpv6`.
+  3. Match release `.exe`/`.msi` assets case-insensitively, fetch `get_update_environment` on demand inside `startSelfUpdate`, handle `'cancelled'`/`'error'` events cleanly, and clear stale errors on manual retry or 404 in `useGitHubUpdate.ts`.
+  4. Enforce strict `isValidPublicIpLiteral` validation + hardened PowerShell fallback in `useRealIp.ts`, add backdrop dismiss + close `aria-label` in `ConfirmModal.tsx`, and disable `CopyButton` for empty MAC/computerName values.
+  5. Synchronize PATCH version `1.16.7` across all 10 lockstep targets, build scripts, 4-language READMEs, and `/docs/*`.
+- **Validation**: 4-language (`ko/en/ja/zh`) 258-key translation parity verified; Triple Lockstep version `1.16.7` synchronized across all 10 targets; 6-stage `verify-core-files.cjs` (53 core files), `compile_applet`, and `lint_applet` verified.

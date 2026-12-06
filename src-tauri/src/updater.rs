@@ -538,6 +538,12 @@ try {
         return Err(detail);
     }
 
+    if UPDATE_CANCELLED.load(Ordering::SeqCst) {
+        let _ = fs::remove_dir_all(&stage_dir);
+        emit_progress(app, "cancelled", last_downloaded, last_total, 0, "Update cancelled by user.");
+        return Err("UPDATE_CANCELLED".to_string());
+    }
+
     // Verify downloaded file size and binary magic header
     emit_progress(app, "verifying", last_downloaded, last_total.max(last_downloaded), 100, "Verifying binary integrity...");
 
@@ -579,6 +585,12 @@ try {
         let _ = fs::remove_dir_all(&stage_dir);
         format!("Failed to finalize staged update artifact: {}", e)
     })?;
+
+    if UPDATE_CANCELLED.load(Ordering::SeqCst) {
+        let _ = fs::remove_dir_all(&stage_dir);
+        emit_progress(app, "cancelled", meta.len(), meta.len(), 0, "Update cancelled by user.");
+        return Err("UPDATE_CANCELLED".to_string());
+    }
 
     emit_progress(
         app,

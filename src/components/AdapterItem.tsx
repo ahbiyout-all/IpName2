@@ -781,7 +781,7 @@ export const AdapterItem = memo(({ adapter, isSaving, onUpdate, onSave, onReques
               spellCheck={false}
             />
             <div className="absolute right-1">
-              <CopyButton textToCopy={adapter.macAddress} />
+              <CopyButton textToCopy={adapter.macAddress} disabled={!adapter.macAddress} />
             </div>
           </div>
         </div>

@@ -14,7 +14,9 @@ import {
   ChevronUp,
   Check,
   Info,
-  AlertTriangle
+  AlertTriangle,
+  ZoomIn,
+  ZoomOut
 } from 'lucide-react';
 import { useLanguage } from '../contexts/LanguageContext';
 import { Modal } from './Modal';
@@ -23,6 +25,8 @@ import { ExternalLink } from './ExternalLink';
 
 interface FooterProps {
   onCheckUpdate?: () => void;
+  uiZoom?: number;
+  onChangeZoom?: (nextZoom: number) => void;
 }
 
 const MIT_LICENSE_FULL_TEXT = `MIT License
@@ -47,7 +51,7 @@ LIABILITY, WHETHER IN AN ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING FROM,
 OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE
 SOFTWARE.`;
 
-export const Footer: React.FC<FooterProps> = ({ onCheckUpdate }) => {
+export const Footer: React.FC<FooterProps> = ({ onCheckUpdate, uiZoom = 100, onChangeZoom }) => {
   const { language, setLanguage, t } = useLanguage();
   const [isAboutOpen, setIsAboutOpen] = useState(false);
   const [showFullMit, setShowFullMit] = useState(false);
@@ -183,6 +187,56 @@ export const Footer: React.FC<FooterProps> = ({ onCheckUpdate }) => {
     <>
       <footer className="mt-1 pt-1.5 border-t border-border flex flex-wrap justify-between items-center gap-x-2 gap-y-0.5 text-muted-foreground text-[10px] tracking-wide font-medium shrink-0">
         <div className="flex flex-wrap items-center gap-x-2 gap-y-0.5">
+          {onChangeZoom && (
+            <div
+              className="flex items-center gap-1 bg-secondary/50 px-1.5 py-0.5 rounded border border-border/50"
+              title={t('zoomSliderTooltip')}
+            >
+              <button
+                type="button"
+                onClick={() => onChangeZoom(uiZoom - 5)}
+                disabled={uiZoom <= 75}
+                className="p-0.5 rounded text-muted-foreground hover:text-primary disabled:opacity-35 disabled:pointer-events-none transition-colors cursor-pointer"
+                title={t('zoomOutTooltip')}
+                aria-label={t('zoomOutTooltip')}
+              >
+                <ZoomOut size={10} />
+              </button>
+              <input
+                type="range"
+                min={75}
+                max={125}
+                step={5}
+                value={uiZoom}
+                onChange={(e) => onChangeZoom(Number(e.target.value))}
+                onDoubleClick={() => onChangeZoom(100)}
+                className="zoom-slider w-14 sm:w-16"
+                aria-label={t('uiZoomLabel')}
+                aria-valuetext={`${uiZoom}%`}
+              />
+              <button
+                type="button"
+                onClick={() => onChangeZoom(uiZoom + 5)}
+                disabled={uiZoom >= 125}
+                className="p-0.5 rounded text-muted-foreground hover:text-primary disabled:opacity-35 disabled:pointer-events-none transition-colors cursor-pointer"
+                title={t('zoomInTooltip')}
+                aria-label={t('zoomInTooltip')}
+              >
+                <ZoomIn size={10} />
+              </button>
+              <button
+                type="button"
+                onClick={() => onChangeZoom(100)}
+                className={`text-[9px] font-mono font-bold tabular-nums min-w-[28px] text-center rounded px-0.5 transition-colors cursor-pointer ${
+                  uiZoom !== 100 ? 'text-primary hover:bg-primary/10' : 'text-muted-foreground hover:text-foreground'
+                }`}
+                title={t('zoomResetTooltip')}
+                aria-label={t('zoomResetTooltip')}
+              >
+                {uiZoom}%
+              </button>
+            </div>
+          )}
           <button 
             type="button"
             onClick={() => setIsAboutOpen(true)}

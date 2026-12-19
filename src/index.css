@@ -45,6 +45,7 @@
   --scrollbar-thumb: rgba(0,0,0,0.1);
   --scrollbar-thumb-hover: rgba(0,0,0,0.2);
   --toggle-bg: #f3f4f6;
+  --ui-zoom: 1;
 }
 
 [data-theme="dark"] {
@@ -278,3 +279,45 @@ body {
   animation: ipname-slide-top-fade-in 0.18s ease-out both;
 }
 
+.app-zoom-shell {
+  zoom: var(--ui-zoom, 1);
+  width: calc(100% / var(--ui-zoom, 1));
+  height: calc(100% / var(--ui-zoom, 1));
+}
+
+.zoom-slider {
+  -webkit-appearance: none;
+  appearance: none;
+  height: 4px;
+  border-radius: 9999px;
+  background: var(--border);
+  outline: none;
+  cursor: pointer;
+}
+
+.zoom-slider::-webkit-slider-thumb {
+  -webkit-appearance: none;
+  appearance: none;
+  width: 11px;
+  height: 11px;
+  border-radius: 9999px;
+  background: var(--primary);
+  border: 1.5px solid var(--card);
+  box-shadow: 0 1px 3px rgba(0, 0, 0, 0.25);
+  cursor: pointer;
+  transition: transform 0.15s ease;
+}
+
+.zoom-slider::-webkit-slider-thumb:hover {
+  transform: scale(1.18);
+}
+
+.zoom-slider::-moz-range-thumb {
+  width: 11px;
+  height: 11px;
+  border-radius: 9999px;
+  background: var(--primary);
+  border: 1.5px solid var(--card);
+  box-shadow: 0 1px 3px rgba(0, 0, 0, 0.25);
+  cursor: pointer;
+}

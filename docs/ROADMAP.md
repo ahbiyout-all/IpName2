@@ -527,3 +527,15 @@ This document tracks high-priority features, reliability fixes, and architecture
   2. Proportionally tighten `Header`, `SystemSection`, `RealIpSection`, `AdapterItem`, `QuickDnsSettings`, and `Footer` while keeping readability and controls intact.
   3. Bump PATCH version to `1.17.1` across all 10 lockstep targets, build scripts, 4-language READMEs, and `/docs/*`.
 - **Validation**: Triple Lockstep version `1.17.1` synchronized across all 10 targets; 6-stage `verify-core-files.cjs` (53 core files), `compile_applet`, and `lint_applet` verified.
+
+#### [ROADMAP-048] Bottom-Left Footer UI Zoom Slider & Persistent Viewport Scaling (v1.17.2)
+- **Priority**: P2
+- **Status**: VERIFIED
+- **Target Files**: `index.html`, `src/index.css`, `src/App.tsx`, `src/components/Footer.tsx`, `src/i18n/translations.ts`, `docs/*`, `README*.md`
+- **Description**: Add a compact bottom-left UI zoom slider (`75%`–`125%`, `5%` steps, `-`/`+` buttons, percentage click & double-click reset to `100%`, `ipname_ui_zoom` `localStorage` persistence) scaling the header and main workspace cleanly without shifting the footer slider or modals.
+- **Acceptance Criteria**:
+  1. Restore `ipname_ui_zoom` early in `index.html` and style `.app-zoom-shell` / `.zoom-slider` in `src/index.css` using CSS `--ui-zoom`.
+  2. Sync `--ui-zoom` and `safeStorage` (`ipname_ui_zoom`) in `src/App.tsx`, wrapping `<Header>`, pending banner, and `<main>` inside `.app-zoom-shell` while keeping `<Footer>`, `<Toast>`, and modals at 100% scale.
+  3. Add bottom-left compact zoom slider controls to `src/components/Footer.tsx` and 5 symmetric translation keys across `ko/en/ja/zh` (300 total per language).
+  4. Bump PATCH version to `1.17.2` across all 10 lockstep targets, build scripts, 4-language READMEs, and `/docs/*`.
+- **Validation**: 4-language (`ko/en/ja/zh`) 300-key translation parity verified; Triple Lockstep version `1.17.2` synchronized across all 10 targets; 6-stage `verify-core-files.cjs` (53 core files), `compile_applet`, and `lint_applet` verified.

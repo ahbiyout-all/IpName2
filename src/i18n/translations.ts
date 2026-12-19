@@ -298,7 +298,12 @@ export const translations = {
     backupRestoreMockToast: '[웹 미리보기] [{name}] 백업 설정 복원이 완료되었습니다 (시뮬레이션).',
     confirmRestoreBackupTitle: '백업 설정 복원',
     confirmRestoreBackupDesc: '[{name}] 어댑터를 {time}에 저장된 구성으로 복원하시겠습니까? 현재 구성은 자동 백업됩니다.',
-    secondaryIpsCount: '보조 +{count}'
+    secondaryIpsCount: '보조 +{count}',
+    uiZoomLabel: '화면 확대/축소 배율',
+    zoomOutTooltip: '화면 축소 (-5%)',
+    zoomInTooltip: '화면 확대 (+5%)',
+    zoomResetTooltip: '기본 배율(100%)로 복원',
+    zoomSliderTooltip: '화면 배율 조절 (75% ~ 125%, 더블 클릭 시 100% 초기화)'
   },
   en: {
     adminMode: 'System Administrator Mode',
@@ -595,7 +600,12 @@ export const translations = {
     backupRestoreMockToast: '[Web Preview] [{name}] restored from backup (simulated).',
     confirmRestoreBackupTitle: 'Restore Adapter Backup',
     confirmRestoreBackupDesc: 'Restore [{name}] to the snapshot saved at {time}? Current settings will be auto-backed up first.',
-    secondaryIpsCount: '+{count} sec'
+    secondaryIpsCount: '+{count} sec',
+    uiZoomLabel: 'UI Zoom Level',
+    zoomOutTooltip: 'Zoom out (-5%)',
+    zoomInTooltip: 'Zoom in (+5%)',
+    zoomResetTooltip: 'Reset zoom to 100%',
+    zoomSliderTooltip: 'Adjust UI scale (75% - 125%, double-click to reset to 100%)'
   },
   ja: {
     adminMode: 'システム管理者モード',
@@ -892,7 +902,12 @@ export const translations = {
     backupRestoreMockToast: '[Webプレビュー] [{name}] を復元しました (シミュレーション)。',
     confirmRestoreBackupTitle: 'バックアップから復元',
     confirmRestoreBackupDesc: '[{name}] を {time} に保存された構成へ復元しますか？現在の設定は先に自動バックアップされます。',
-    secondaryIpsCount: '補助 +{count}'
+    secondaryIpsCount: '補助 +{count}',
+    uiZoomLabel: '画面ズーム倍率',
+    zoomOutTooltip: '画面を縮小 (-5%)',
+    zoomInTooltip: '画面を拡大 (+5%)',
+    zoomResetTooltip: '標準倍率 (100%) に戻す',
+    zoomSliderTooltip: '画面倍率を調整 (75%〜125%、ダブルクリックで100%にリセット)'
   },
   zh: {
     adminMode: '系统管理员模式',
@@ -1189,6 +1204,11 @@ export const translations = {
     backupRestoreMockToast: '[网页预览] 已还原 [{name}] 备份配置（模拟）。',
     confirmRestoreBackupTitle: '还原备份配置',
     confirmRestoreBackupDesc: '确定要将 [{name}] 还原为 {time} 保存的配置吗？当前配置将先自动备份。',
-    secondaryIpsCount: '辅助 +{count}'
+    secondaryIpsCount: '辅助 +{count}',
+    uiZoomLabel: '界面缩放比例',
+    zoomOutTooltip: '缩小界面 (-5%)',
+    zoomInTooltip: '放大界面 (+5%)',
+    zoomResetTooltip: '重置为默认比例 (100%)',
+    zoomSliderTooltip: '调整界面缩放 (75% - 125%，双击重置为 100%)'
   }
 };

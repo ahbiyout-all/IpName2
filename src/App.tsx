@@ -11,7 +11,19 @@ import { Toast } from './components/Toast';
 import { useGitHubUpdate } from './hooks/useGitHubUpdate';
 import { useLanguage } from './contexts/LanguageContext';
 import { isTauriEnv } from './lib/powershell';
+import { safeStorage } from './lib/storage';
 import { AdapterBackupEntry, NativePingResult } from './types';
+
+const MIN_UI_ZOOM = 75;
+const MAX_UI_ZOOM = 125;
+const DEFAULT_UI_ZOOM = 100;
+const UI_ZOOM_STORAGE_KEY = 'ipname_ui_zoom';
+
+const clampUiZoom = (value: number): number => {
+  if (!Number.isFinite(value)) return DEFAULT_UI_ZOOM;
+  const snapped = Math.round(value / 5) * 5;
+  return Math.min(MAX_UI_ZOOM, Math.max(MIN_UI_ZOOM, snapped));
+};
 
 const ConfirmModal = lazy(() => import('./components/ConfirmModal').then(m => ({ default: m.ConfirmModal })));
 const UpdateModal = lazy(() => import('./components/UpdateModal').then(m => ({ default: m.UpdateModal })));
@@ -112,6 +124,10 @@ const AppContent: React.FC = () => {
   const [adapterFilter, setAdapterFilter] = useState<'all' | 'physical' | 'virtual'>('physical');
   const [pingState, setPingState] = useState<PingDisplayState>({ kind: 'idle' });
   const [isPinging, setIsPinging] = useState(false);
+  const [uiZoom, setUiZoom] = useState<number>(() => {
+    const saved = Number(safeStorage.getItem(UI_ZOOM_STORAGE_KEY));
+    return saved ? clampUiZoom(saved) : DEFAULT_UI_ZOOM;
+  });
   const pingRequestIdRef = useRef(0);
   const mockPingTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
   const isMountedRef = useRef(true);
@@ -125,6 +141,15 @@ const AppContent: React.FC = () => {
       }
     };
   }, []);
+
+  useEffect(() => {
+    document.documentElement.style.setProperty('--ui-zoom', String(uiZoom / 100));
+    safeStorage.setItem(UI_ZOOM_STORAGE_KEY, String(uiZoom));
+  }, [uiZoom]);
+
+  const handleChangeZoom = (nextZoom: number) => {
+    setUiZoom(clampUiZoom(nextZoom));
+  };
 
   // GitHub Releases Real-Time Auto-Update System
   const {
@@ -337,23 +362,25 @@ const AppContent: React.FC = () => {
 
   return (
     <div className="h-screen w-full px-3 py-1.5 max-w-[624px] mx-auto flex flex-col overflow-hidden selection:bg-primary/20">
-      <Header 
-        isAdmin={systemInfo.isAdmin} 
-        onReboot={() => setConfirmAction({ type: 'reboot' })} 
-        onCheckUpdate={() => checkUpdate(true)}
-        updateAvailable={updateAvailable}
-      />
+      <div className="flex-1 min-h-0 overflow-hidden">
+        <div className="app-zoom-shell flex flex-col overflow-hidden">
+          <Header 
+            isAdmin={systemInfo.isAdmin} 
+            onReboot={() => setConfirmAction({ type: 'reboot' })} 
+            onCheckUpdate={() => checkUpdate(true)}
+            updateAvailable={updateAvailable}
+          />
 
-      {pendingComputerName && (
-        <div className="bg-red-100 dark:bg-red-950/50 border border-red-300 dark:border-red-900/60 text-red-800 dark:text-red-200 px-3 py-1.5 rounded-lg text-xs flex items-center gap-2 mb-1.5 shrink-0 shadow-sm animate-in slide-in-from-top-2">
-          <ShieldAlert size={14} className="shrink-0 text-red-600 dark:text-red-400" />
-          <span>
-            {t('pendingComputerNameNotice')} <strong className="text-red-600 dark:text-red-400 text-[13px] ml-1">{pendingComputerName}</strong>
-          </span>
-        </div>
-      )}
+          {pendingComputerName && (
+            <div className="bg-red-100 dark:bg-red-950/50 border border-red-300 dark:border-red-900/60 text-red-800 dark:text-red-200 px-3 py-1.5 rounded-lg text-xs flex items-center gap-2 mb-1.5 shrink-0 shadow-sm animate-in slide-in-from-top-2">
+              <ShieldAlert size={14} className="shrink-0 text-red-600 dark:text-red-400" />
+              <span>
+                {t('pendingComputerNameNotice')} <strong className="text-red-600 dark:text-red-400 text-[13px] ml-1">{pendingComputerName}</strong>
+              </span>
+            </div>
+          )}
 
-      <main className="flex flex-col gap-1.5 flex-1 overflow-y-auto overflow-x-hidden pb-0.5 pr-1 custom-scrollbar">
+          <main className="flex flex-col gap-1.5 flex-1 min-h-0 overflow-y-auto overflow-x-hidden pb-0.5 pr-1 custom-scrollbar">
         <SystemSection 
           info={systemInfo} 
           originalInfo={originalSystemInfo}
@@ -599,10 +626,12 @@ const AppContent: React.FC = () => {
             )}
           </button>
         </div>
-      </main>
+          </main>
+        </div>
+      </div>
 
       <Toast show={toast.show} message={toast.message} type={toast.type} />
-      <Footer onCheckUpdate={() => checkUpdate(true)} />
+      <Footer onCheckUpdate={() => checkUpdate(true)} uiZoom={uiZoom} onChangeZoom={handleChangeZoom} />
       
       {confirmAction !== null && (
         <Suspense fallback={null}>

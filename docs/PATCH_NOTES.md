@@ -2,6 +2,26 @@
 
 본 문서는 **AhBiYout IpName2**의 버전별 업데이트 및 버그 수정 내역을 기록합니다.
 
+## [v1.17.0] - 2026-12-18
+
+### 1. 네트워크 유틸리티(DNS 플러시·DHCP 갱신) 및 어댑터 설정 자동 백업·복원 모달 탑재
+* **DNS 캐시 비우기 (`ipconfig /flushdns`) 및 DHCP IP 임대 갱신 (`ipconfig /release & /renew`) 유틸리티 추가 (`src/hooks/useSystemConfig.ts`, `src/App.tsx`)**:
+  - `flushDnsCache()` 훅 액션을 추가해 관리자 권한 승급 없이(`requireAdmin: false`) `Invoke-NetStep`으로 `ipconfig /flushdns` 종료 코드를 검증·실행하며, 웹 미리보기 환경에서는 250ms 모의 응답을 제공합니다.
+  - `renewDhcpLease(adapterId?)` 훅 액션을 추가해 선택된 활성 DHCP 어댑터(없을 경우 활성 DHCP 어댑터 존재 여부 검증 후 `NO_DHCP_ADAPTER` → `info` 토스트 안내)를 대상으로 안전한 해제(`/release`) 및 엄격한 갱신(`/renew`)을 수행하고, 완료 즉시 어댑터 목록을 새로고침합니다.
+  - `DHCP 갱신` 버튼 클릭 시 네트워크 일시 단절 방지를 위한 `ConfirmModal` 확인 단계(`confirmAction: 'dhcp-renew'`)를 연동했습니다.
+* **적용 직전 어댑터 설정 자동 백업 및 원클릭 복원 시스템 (`src/types.ts`, `src/hooks/useSystemConfig.ts`, `src/components/BackupRestoreModal.tsx`)**:
+  - `AdapterBackupEntry` 타입과 `localStorage` 영속 저장소(`ipname2_adapter_backups_v1`, 최대 20건 보관, 직전 동일 구성 중복 자동 생략)를 도입했습니다.
+  - `saveNetworkConfig` 실행 직전 기존 어댑터 구성(`originalAdapter`)과 변경안이 다를 경우 자동으로 `reason: 'auto'` 스냅샷을 저장하며, `restoreAdapterBackup(backupId)` 실행 직전에도 현재 라이브 구성을 자동 백업해 언제든 되돌릴 수 있는 안전한 양방향 복원을 구현했습니다.
+  - `saveNetworkConfig`와 `restoreAdapterBackup`이 단일 공통 헬퍼(`buildAdapterIpNetshScript` + `buildNetshWrapperScript`)를 공유하도록 리팩터링해 `SkipAsSource` 및 `Invoke-NetStep` 종료 코드 검증 로직을 일원화했습니다.
+  - 지연 로딩(`React.lazy`) `BackupRestoreModal.tsx`를 신설해 `전체 / 현재 어댑터` 필터, 수동 스냅샷 즉시 생성, `자동`/`수동`·`DHCP`/`수동`·보조 IP 개수 배지, IP/마스크/게이트웨이/DNS 요약, `ConfirmModal` 연동 원클릭 복원, 개별 삭제 및 전체 삭제 기능을 제공합니다.
+* **650×920 단일 화면 유지 3×2 슬림 유틸리티 덱 & 4개 국어 완전 대칭 (`src/App.tsx`, `src/components/QuickDnsSettings.tsx`, `src/i18n/translations.ts`)**:
+  - `QuickDnsSettings.tsx` 패딩을 슬림하게 조정하고 `<main>` 하단 도구 바를 균형 잡힌 **3×2 유틸리티 덱**(`CMD 열기` · `네트워크 연결` · `Ping DNS` / `DNS 캐시 비우기` · `DHCP 갱신` · `백업/복원[개수 배지]`)으로 개편해 650×920 단일 화면 내 스크롤 없는 구성을 유지했습니다.
+  - 한국어·영어·일본어·중국어(`ko/en/ja/zh`) 4개 언어에 신규 UI·토스트·확인 모달·백업 모달·PowerShell 스크립트 주석 키 37종을 대칭 추가했습니다 (총 295키 × 4개 국어 100% 일치).
+* **버전 삼중 동기화 (`v1.17.0`) 및 `/docs` 전수 갱신**:
+  - Semantic Versioning **MINOR** 승급(`1.16.7` ➔ `1.17.0`)을 적용해 10지점 버전 락스텝, 빌드 스크립트, 다국어 README 4종, `ROADMAP-046` 및 `/docs/` 기술 문서 전체를 최신 상태로 동기화했습니다.
+
+---
+
 ## [v1.16.7] - 2026-12-06
 
 ### 1. 12차 자아성찰(Self-Reflection & Deep Audit) 전 계층 결함 수정 및 문서 정합성 강화

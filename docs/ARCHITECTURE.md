@@ -1,6 +1,6 @@
 # IpName2 시스템 아키텍처 (System Architecture)
 
-본 문서는 **AhBiYout IpName2 v1.16.7**의 프론트엔드, 데스크톱 런타임(Tauri v2), Win32 Native C++ 계층, 순수 창작 DLL(`ipname_core.dll`), 셀프 교체·자동 재실행 업데이터(`updater.rs`), Inno Setup 인스톨러, 포터블 배포 파이프라인, GitHub Releases 실시간 업데이트 및 핵심 파일 관리 파이프라인의 전체 소프트웨어 구조를 기술합니다.
+본 문서는 **AhBiYout IpName2 v1.17.0**의 프론트엔드, 데스크톱 런타임(Tauri v2), Win32 Native C++ 계층, 순수 창작 DLL(`ipname_core.dll`), 셀프 교체·자동 재실행 업데이터(`updater.rs`), Inno Setup 인스톨러, 포터블 배포 파이프라인, GitHub Releases 실시간 업데이트 및 핵심 파일 관리 파이프라인의 전체 소프트웨어 구조를 기술합니다.
 
 ---
 
@@ -62,10 +62,11 @@ IpName2는 **초경량 무설치(Portable)** 실행과 **초고속 오프라인 
 * `src/components/UpdateModal.tsx`: GitHub Releases 실시간 업데이트 알림 모달 (버전 차이 비교, 직접 다운로드 및 외부 브라우저 런처).
 * `src/hooks/useGitHubUpdate.ts`: GitHub REST API 비동기 쿼리 및 Semantic Versioning 비교 엔진 (대소문자 무관 에셋 매칭, 온디맨드 `get_update_environment` 조회, `'cancelled'`/`'error'` 이벤트 처리, 404/재조회 시 상태 초기화 및 `installing`/`relaunching` 재트리거 방지 키 기록).
 * `src/components/SubnetMaskSelector.tsx`: `/24`, `/25`, `/26`, `/29`, `/16` 서브넷 마스크 프리셋 오버레이 셀렉터 (`suppressNextFocusOpenRef` 선택 후 재오픈 방지 가드 포함).
-* `src/components/ConfirmModal.tsx`: 네트워크 단절 등 파괴적 작업 시 사용자 실수를 방지하는 안전 확인 모달 (백드롭 클릭 닫기 및 닫기 `aria-label` 지원).
-* `src/components/QuickDnsSettings.tsx`: KT, SKB, LGU+, Google DNS 원클릭 프리셋 주입 컨트롤.
-* `src/contexts/LanguageContext.tsx` & `src/i18n/translations.ts`: `navigator.language` 기반 4개 국어(`ko`/`en`/`ja`/`zh`) 자동 감지, `<html lang>` 실시간 동기화, 4종 언어 완전 대칭 딕셔너리 제공.
-* `src/hooks/useSystemConfig.ts`: 통합 시스템 상태 머신 (어댑터 목록, IP/DNS, `Invoke-NetStep` `netsh` 종료 코드 검증, 작업 그룹 단독 저장 `isNameModified` 가드, IPv6 바인딩 제어 `toggleAdapterIpv6`, 컴퓨터 이름, 저장/토글 핸들러, IPv4 Primary 강제 정렬, 선택 언어 기반 PowerShell 명령별 동적 주석 생성).
+* `src/components/ConfirmModal.tsx`: 네트워크 단절(비활성화, DHCP 임대 갱신) 및 설정 복원 등 파괴적/중요 작업 시 사용자 실수를 방지하는 안전 확인 모달 (백드롭 클릭 닫기 및 닫기 `aria-label` 지원).
+* `src/components/BackupRestoreModal.tsx`: 적용 직전 자동·수동 어댑터 설정 스냅샷(`localStorage` 최대 20건)을 조회·필터링(`전체 / 현재 어댑터`)·생성·삭제하고 원클릭으로 양방향 복원할 수 있는 지연 로딩(`React.lazy`) 모달.
+* `src/components/QuickDnsSettings.tsx`: KT, SKB, LGU+, Google DNS 원클릭 프리셋 주입 컨트롤 (650×920 단일 화면 유지를 위한 슬림 레이아웃).
+* `src/contexts/LanguageContext.tsx` & `src/i18n/translations.ts`: `navigator.language` 기반 4개 국어(`ko`/`en`/`ja`/`zh`) 자동 감지, `<html lang>` 실시간 동기화, 4종 언어 완전 대칭 딕셔너리(각 295키) 제공.
+* `src/hooks/useSystemConfig.ts`: 통합 시스템 상태 머신 (어댑터 목록, IP/DNS, 공통 `buildAdapterIpNetshScript`/`buildNetshWrapperScript` 및 `Invoke-NetStep` 종료 코드 검증, `flushDnsCache`, `renewDhcpLease`, 자동·수동 백업/복원 엔진, 작업 그룹 단독 저장 `isNameModified` 가드, IPv6 바인딩 제어 `toggleAdapterIpv6`, 선택 언어 기반 PowerShell 명령별 동적 주석 생성).
 
 ### 2.2. 백엔드 및 Native 계층 (`/src-tauri`)
 * `src-tauri/src/lib.rs`: Tauri IPC 커맨드 라우팅 (`open_network_connections`, `get_system_info`, `get_adapters`, `ping_ipv4`, `calculate_subnet`, `check_ip_conflict`, `check_tcp_port`, `classify_ip`, `updater::*`).

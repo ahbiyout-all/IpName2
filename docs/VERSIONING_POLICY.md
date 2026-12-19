@@ -38,6 +38,7 @@
   - **GitHub Releases 자동 감지·무인 바이너리 셀프 교체 및 자동 재실행 업데이터 모듈(`updater.rs`) 탑재** (v1.14.0)
   - **Windows '네트워크 연결(ncpa.cpl)' 원클릭 열기 버튼 및 무깜빡임 네이티브 실행 커맨드(`open_network_connections`) 탑재** (v1.15.0)
   - **어댑터별 'IPv6 사용/해제(`ms_tcpip6`)' 원클릭 토글 스위치 및 Win32/PowerShell 이중 바인딩 상태 탐지 모듈 탑재** (v1.16.0)
+  - **네트워크 유틸리티(`ipconfig /flushdns` · DHCP 갱신) 및 적용 직전 어댑터 설정 자동 백업·원클릭 복원 모달(`BackupRestoreModal.tsx`) 탑재** (v1.17.0)
 
 ### 1.3. PATCH (수정 버전 승급: `1.X.Y`)
 * **승급 기준**: 하위 호환성을 유지하는 **버그 수정, 성능 최적화, UI/UX 미세 조정 및 단순 설정 변경**이 발생했을 때 승급합니다.

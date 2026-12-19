@@ -503,3 +503,16 @@ This document tracks high-priority features, reliability fixes, and architecture
   4. Enforce strict `isValidPublicIpLiteral` validation + hardened PowerShell fallback in `useRealIp.ts`, add backdrop dismiss + close `aria-label` in `ConfirmModal.tsx`, and disable `CopyButton` for empty MAC/computerName values.
   5. Synchronize PATCH version `1.16.7` across all 10 lockstep targets, build scripts, 4-language READMEs, and `/docs/*`.
 - **Validation**: 4-language (`ko/en/ja/zh`) 258-key translation parity verified; Triple Lockstep version `1.16.7` synchronized across all 10 targets; 6-stage `verify-core-files.cjs` (53 core files), `compile_applet`, and `lint_applet` verified.
+
+#### [ROADMAP-046] Network Utilities (DNS Flush & DHCP Renew) and Pre-Apply Adapter Backup/Restore Modal (v1.17.0)
+- **Priority**: P1
+- **Status**: VERIFIED
+- **Target Files**: `src/types.ts`, `src/hooks/useSystemConfig.ts`, `src/components/BackupRestoreModal.tsx`, `src/components/QuickDnsSettings.tsx`, `src/App.tsx`, `src/i18n/translations.ts`, `docs/*`, `README*.md`
+- **Description**: Add one-click DNS cache flush (`ipconfig /flushdns`), DHCP lease release/renew (`ipconfig /release & /renew`), automatic pre-apply adapter configuration snapshots with reversible one-click restore (`localStorage`, max 20 entries), and a lazy-loaded `BackupRestoreModal` while maintaining the 650x920 single-screen layout via a symmetrical 3×2 utility deck.
+- **Acceptance Criteria**:
+  1. Refactor `netsh` command generation into shared helpers (`buildAdapterIpNetshScript`, `buildNetshWrapperScript`) used by both `saveNetworkConfig` and `restoreAdapterBackup`.
+  2. Implement `flushDnsCache` (`requireAdmin: false`, `Invoke-NetStep`) and `renewDhcpLease` (active DHCP guard + `ConfirmModal` + soft release + strict renew + refresh) with Web Preview mock fallbacks.
+  3. Capture automatic `reason: 'auto'` backups before `saveNetworkConfig` and `restoreAdapterBackup` when configuration differs (deduplicating identical latest snapshots), and provide manual snapshot, filter, single delete, and clear-all controls in `BackupRestoreModal.tsx`.
+  4. Compact `QuickDnsSettings.tsx` and arrange the bottom bar into a 3×2 utility deck with backup count badge preserving the 650×920 viewport.
+  5. Add 37 symmetric translation keys across `ko/en/ja/zh` (295 total per language) and bump MINOR version to `1.17.0` across all 10 lockstep targets, build scripts, 4-language READMEs, and `/docs/*`.
+- **Validation**: 4-language (`ko/en/ja/zh`) 295-key translation parity verified; Triple Lockstep version `1.17.0` synchronized across all 10 targets; 6-stage `verify-core-files.cjs` (53 core files), `compile_applet`, and `lint_applet` verified.

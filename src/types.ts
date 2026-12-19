@@ -23,6 +23,15 @@ export interface NetworkAdapter {
   additionalIps?: SecondaryIp[];
 }
 
+export interface AdapterBackupEntry {
+  id: string;
+  timestamp: number;
+  adapterId: string;
+  adapterName: string;
+  reason: 'auto' | 'manual';
+  config: NetworkAdapter;
+}
+
 export interface SystemInfo {
   computerName: string;
   workgroup: string;

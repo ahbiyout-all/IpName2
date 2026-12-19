@@ -1,5 +1,5 @@
 import React, { useState, useEffect, useMemo, useRef, lazy, Suspense, ErrorInfo, ReactNode } from 'react';
-import { Network, Wifi, ShieldAlert, Terminal, Activity, Layers, Zap, RefreshCw, SlidersHorizontal } from 'lucide-react';
+import { Network, Wifi, ShieldAlert, Terminal, Activity, Layers, Zap, RefreshCw, SlidersHorizontal, Eraser, History } from 'lucide-react';
 import { useSystemConfig, isVirtualAdapter, isGhostOrInvalidAdapter } from './hooks/useSystemConfig';
 import { Header } from './components/Header';
 import { SystemSection } from './components/SystemSection';
@@ -11,10 +11,11 @@ import { Toast } from './components/Toast';
 import { useGitHubUpdate } from './hooks/useGitHubUpdate';
 import { useLanguage } from './contexts/LanguageContext';
 import { isTauriEnv } from './lib/powershell';
-import { NativePingResult } from './types';
+import { AdapterBackupEntry, NativePingResult } from './types';
 
 const ConfirmModal = lazy(() => import('./components/ConfirmModal').then(m => ({ default: m.ConfirmModal })));
 const UpdateModal = lazy(() => import('./components/UpdateModal').then(m => ({ default: m.UpdateModal })));
+const BackupRestoreModal = lazy(() => import('./components/BackupRestoreModal').then(m => ({ default: m.BackupRestoreModal })));
 
 interface ErrorBoundaryProps {
   children: ReactNode;
@@ -64,11 +65,20 @@ const AppContent: React.FC = () => {
     systemInfo,
     originalSystemInfo,
     adapters,
+    backups,
     isSaving,
+    isFlushingDns,
+    isRenewingDhcp,
     toast,
     pendingComputerName,
     saveSystemInfo,
     saveNetworkConfig,
+    restoreAdapterBackup,
+    createManualBackup,
+    deleteBackup,
+    clearBackups,
+    flushDnsCache,
+    renewDhcpLease,
     toggleAdapterEnabled,
     toggleAdapterIpv6,
     updateAdapter,
@@ -82,7 +92,9 @@ const AppContent: React.FC = () => {
     | { type: 'system'; id?: string }
     | { type: 'network'; id: string }
     | { type: 'reboot'; id?: string }
-    | { type: 'toggle-adapter'; id: string; targetState: boolean; adapterName: string };
+    | { type: 'toggle-adapter'; id: string; targetState: boolean; adapterName: string }
+    | { type: 'dhcp-renew'; adapterId?: string; targetName?: string; isAllDhcp: boolean }
+    | { type: 'restore-backup'; backup: AdapterBackupEntry };
 
   type PingDisplayState =
     | { kind: 'idle' }
@@ -96,6 +108,7 @@ const AppContent: React.FC = () => {
 
   const [selectedAdapterId, setSelectedAdapterId] = useState<string>('');
   const [confirmAction, setConfirmAction] = useState<ConfirmActionType | null>(null);
+  const [isBackupModalOpen, setIsBackupModalOpen] = useState(false);
   const [adapterFilter, setAdapterFilter] = useState<'all' | 'physical' | 'virtual'>('physical');
   const [pingState, setPingState] = useState<PingDisplayState>({ kind: 'idle' });
   const [isPinging, setIsPinging] = useState(false);
@@ -498,41 +511,92 @@ const AppContent: React.FC = () => {
           />
         )}
 
-        <div className="grid grid-cols-3 gap-2">
+        <div className="grid grid-cols-3 gap-1.5">
           <button 
             type="button"
             onClick={handleOpenCmd}
-            className="card p-3 flex items-center justify-center gap-1.5 hover:bg-[var(--card-hover)] transition-colors border border-[var(--border)] cursor-pointer active:scale-[0.98] whitespace-nowrap"
+            className="card py-2 px-2 flex items-center justify-center gap-1.5 hover:bg-[var(--card-hover)] transition-colors border border-[var(--border)] cursor-pointer active:scale-[0.98] whitespace-nowrap"
           >
-            <Terminal size={15} className="text-primary shrink-0" />
-            <span className="text-xs font-bold truncate">{t('openCmd')}</span>
+            <Terminal size={14} className="text-primary shrink-0" />
+            <span className="text-[11px] font-bold truncate">{t('openCmd')}</span>
           </button>
           <button 
             type="button"
             onClick={handleOpenNetworkConnections}
-            className="card p-3 flex items-center justify-center gap-1.5 hover:bg-[var(--card-hover)] transition-colors border border-[var(--border)] cursor-pointer active:scale-[0.98] whitespace-nowrap"
+            className="card py-2 px-2 flex items-center justify-center gap-1.5 hover:bg-[var(--card-hover)] transition-colors border border-[var(--border)] cursor-pointer active:scale-[0.98] whitespace-nowrap"
             title={t('openNetworkConnectionsTooltip')}
           >
-            <SlidersHorizontal size={15} className="text-primary shrink-0" />
-            <span className="text-xs font-bold truncate">{t('openNetworkConnections')}</span>
+            <SlidersHorizontal size={14} className="text-primary shrink-0" />
+            <span className="text-[11px] font-bold truncate">{t('openNetworkConnections')}</span>
           </button>
           <button 
             type="button"
             onClick={handlePingDns}
             disabled={!selectedAdapter?.primaryDns || isPinging}
-            className="card p-3 flex items-center justify-center gap-1.5 hover:bg-[var(--card-hover)] transition-colors border border-[var(--border)] disabled:opacity-50 disabled:cursor-not-allowed cursor-pointer active:scale-[0.98] select-none whitespace-nowrap"
+            className="card py-2 px-2 flex items-center justify-center gap-1.5 hover:bg-[var(--card-hover)] transition-colors border border-[var(--border)] disabled:opacity-50 disabled:cursor-not-allowed cursor-pointer active:scale-[0.98] select-none whitespace-nowrap"
             title={!selectedAdapter?.primaryDns ? t('noPrimaryDns') : t('pingToolTip')}
           >
             {isPinging ? (
-              <Activity size={15} className="text-primary animate-spin shrink-0" />
+              <Activity size={14} className="text-primary animate-spin shrink-0" />
             ) : pingStatusText ? (
-              <Zap size={15} className="text-amber-500 animate-pulse shrink-0" />
+              <Zap size={14} className="text-amber-500 animate-pulse shrink-0" />
             ) : (
-              <Activity size={15} className="text-primary shrink-0" />
+              <Activity size={14} className="text-primary shrink-0" />
             )}
-            <span className="text-xs font-bold truncate">
+            <span className="text-[11px] font-bold truncate">
               {pingStatusText ? `Ping: ${pingStatusText}` : t('pingPrimaryDns')}
             </span>
+          </button>
+          <button 
+            type="button"
+            onClick={flushDnsCache}
+            disabled={isFlushingDns}
+            className="card py-2 px-2 flex items-center justify-center gap-1.5 hover:bg-[var(--card-hover)] transition-colors border border-[var(--border)] disabled:opacity-50 disabled:cursor-not-allowed cursor-pointer active:scale-[0.98] whitespace-nowrap"
+            title={t('flushDnsTooltip')}
+          >
+            <Eraser size={14} className={`text-primary shrink-0 ${isFlushingDns ? 'animate-pulse' : ''}`} />
+            <span className="text-[11px] font-bold truncate">
+              {isFlushingDns ? t('flushingDns') : t('flushDns')}
+            </span>
+          </button>
+          <button 
+            type="button"
+            onClick={() => {
+              const targetSingle = Boolean(selectedAdapter && selectedAdapter.isEnabled && selectedAdapter.isDhcp);
+              const hasAnyEnabledDhcp = validAdapters.some(a => a.isEnabled && a.isDhcp);
+              if (!targetSingle && !hasAnyEnabledDhcp) {
+                showToast(t('dhcpRenewNoAdapterToast'), 'info');
+                return;
+              }
+              setConfirmAction({
+                type: 'dhcp-renew',
+                adapterId: targetSingle ? selectedAdapter?.id : undefined,
+                targetName: targetSingle ? selectedAdapter?.name : undefined,
+                isAllDhcp: !targetSingle
+              });
+            }}
+            disabled={isSaving || isRenewingDhcp}
+            className="card py-2 px-2 flex items-center justify-center gap-1.5 hover:bg-[var(--card-hover)] transition-colors border border-[var(--border)] disabled:opacity-50 disabled:cursor-not-allowed cursor-pointer active:scale-[0.98] whitespace-nowrap"
+            title={t('dhcpRenewTooltip')}
+          >
+            <RefreshCw size={14} className={`text-primary shrink-0 ${isRenewingDhcp ? 'animate-spin' : ''}`} />
+            <span className="text-[11px] font-bold truncate">
+              {isRenewingDhcp ? t('renewingDhcp') : t('dhcpRenew')}
+            </span>
+          </button>
+          <button 
+            type="button"
+            onClick={() => setIsBackupModalOpen(true)}
+            className="card py-2 px-2 flex items-center justify-center gap-1.5 hover:bg-[var(--card-hover)] transition-colors border border-[var(--border)] cursor-pointer active:scale-[0.98] whitespace-nowrap"
+            title={t('backupModalTitle')}
+          >
+            <History size={14} className="text-primary shrink-0" />
+            <span className="text-[11px] font-bold truncate">{t('backupRestore')}</span>
+            {backups.length > 0 && (
+              <span className="text-[9px] font-mono font-bold px-1 py-0.5 rounded bg-primary/15 text-primary leading-none shrink-0">
+                {backups.length}
+              </span>
+            )}
           </button>
         </div>
       </main>
@@ -554,6 +618,10 @@ const AppContent: React.FC = () => {
                 rebootSystem();
               } else if (confirmAction?.type === 'toggle-adapter' && confirmAction.id) {
                 toggleAdapterEnabled(confirmAction.id, confirmAction.targetState);
+              } else if (confirmAction?.type === 'dhcp-renew') {
+                renewDhcpLease(confirmAction.adapterId);
+              } else if (confirmAction?.type === 'restore-backup') {
+                restoreAdapterBackup(confirmAction.backup.id);
               }
             }}
             title={
@@ -562,6 +630,8 @@ const AppContent: React.FC = () => {
               confirmAction?.type === 'toggle-adapter' ? (
                 confirmAction.targetState ? t('confirmEnableLanCardTitle') : t('confirmDisableLanCardTitle')
               ) :
+              confirmAction?.type === 'dhcp-renew' ? t('confirmDhcpRenewTitle') :
+              confirmAction?.type === 'restore-backup' ? t('confirmRestoreBackupTitle') :
               t('confirmNetworkApplyTitle')
             }
             description={
@@ -570,17 +640,48 @@ const AppContent: React.FC = () => {
               confirmAction?.type === 'toggle-adapter' ? (
                 `[${confirmAction.adapterName}] ` + (confirmAction.targetState ? t('confirmEnableLanCardDesc') : t('confirmDisableLanCardDesc'))
               ) :
+              confirmAction?.type === 'dhcp-renew' ? (
+                confirmAction.isAllDhcp
+                  ? t('confirmDhcpRenewAllDesc')
+                  : t('confirmDhcpRenewDesc').replace('{name}', confirmAction.targetName || '')
+              ) :
+              confirmAction?.type === 'restore-backup' ? (
+                t('confirmRestoreBackupDesc')
+                  .replace('{name}', confirmAction.backup.adapterName)
+                  .replace('{time}', new Date(confirmAction.backup.timestamp).toLocaleString())
+              ) :
               t('confirmNetworkApplyDesc')
             }
             confirmText={
               confirmAction?.type === 'toggle-adapter' ? (
                 confirmAction.targetState ? t('enableLanCard') : t('disableLanCard')
+              ) : confirmAction?.type === 'restore-backup' ? (
+                t('backupRestoreBtn')
               ) : undefined
             }
             isDestructive={
               confirmAction?.type === 'reboot' ||
               (confirmAction?.type === 'toggle-adapter' && !confirmAction.targetState)
             }
+          />
+        </Suspense>
+      )}
+
+      {isBackupModalOpen && (
+        <Suspense fallback={null}>
+          <BackupRestoreModal
+            isOpen={true}
+            onClose={() => setIsBackupModalOpen(false)}
+            backups={backups}
+            selectedAdapter={selectedAdapter}
+            isSaving={isSaving}
+            onCreateBackup={createManualBackup}
+            onRequestRestore={(backup) => {
+              setIsBackupModalOpen(false);
+              setConfirmAction({ type: 'restore-backup', backup });
+            }}
+            onDeleteBackup={deleteBackup}
+            onClearBackups={clearBackups}
           />
         </Suspense>
       )}

@@ -1,11 +1,13 @@
 import { useState, useCallback, useEffect, useRef } from 'react';
-import { SystemInfo, NetworkAdapter } from '../types';
+import { SystemInfo, NetworkAdapter, AdapterBackupEntry } from '../types';
 import { useLanguage } from '../contexts/LanguageContext';
 import type { Language } from '../i18n/translations';
 import { executePowerShell, isTauriEnv } from '../lib/powershell';
 import { safeStorage } from '../lib/storage';
 
 const STARTUP_CACHE_KEY = 'ipname2_startup_snapshot_v1';
+const ADAPTER_BACKUPS_KEY = 'ipname2_adapter_backups_v1';
+const MAX_ADAPTER_BACKUPS = 20;
 
 interface ScriptComments {
   sysHeader: string;
@@ -23,6 +25,10 @@ interface ScriptComments {
   toggleHeader: string;
   enableIpv6Cmd: string;
   disableIpv6Cmd: string;
+  flushDnsCmd: string;
+  dhcpRenewHeader: string;
+  dhcpReleaseCmd: string;
+  dhcpRenewCmd: string;
 }
 
 const SCRIPT_COMMENTS: Record<Language, ScriptComments> = {
@@ -41,7 +47,11 @@ const SCRIPT_COMMENTS: Record<Language, ScriptComments> = {
     dnsDhcpCmd: '# DNS 서버 자동 할당(DHCP) 설정',
     toggleHeader: '# IpName2 네트워크 어댑터 전원 제어 스크립트',
     enableIpv6Cmd: '# 네트워크 어댑터 IPv6(ms_tcpip6) 프로토콜 활성화',
-    disableIpv6Cmd: '# 네트워크 어댑터 IPv6(ms_tcpip6) 프로토콜 비활성화'
+    disableIpv6Cmd: '# 네트워크 어댑터 IPv6(ms_tcpip6) 프로토콜 비활성화',
+    flushDnsCmd: '# DNS 확인자 캐시 초기화 (ipconfig /flushdns)',
+    dhcpRenewHeader: '# IpName2 DHCP IP 임대 갱신 스크립트',
+    dhcpReleaseCmd: '# DHCP IP 임대 해제',
+    dhcpRenewCmd: '# DHCP IP 임대 갱신'
   },
   en: {
     sysHeader: '# IpName2 System Configuration Script',
@@ -58,7 +68,11 @@ const SCRIPT_COMMENTS: Record<Language, ScriptComments> = {
     dnsDhcpCmd: '# Configure DHCP DNS Servers',
     toggleHeader: '# IpName2 Network Adapter Power Control Script',
     enableIpv6Cmd: '# Enable IPv6 (ms_tcpip6) binding on Network Adapter',
-    disableIpv6Cmd: '# Disable IPv6 (ms_tcpip6) binding on Network Adapter'
+    disableIpv6Cmd: '# Disable IPv6 (ms_tcpip6) binding on Network Adapter',
+    flushDnsCmd: '# Flush DNS resolver cache (ipconfig /flushdns)',
+    dhcpRenewHeader: '# IpName2 DHCP Lease Renewal Script',
+    dhcpReleaseCmd: '# Release DHCP IP lease',
+    dhcpRenewCmd: '# Renew DHCP IP lease'
   },
   ja: {
     sysHeader: '# IpName2 システム設定変更スクリプト',
@@ -75,7 +89,11 @@ const SCRIPT_COMMENTS: Record<Language, ScriptComments> = {
     dnsDhcpCmd: '# DNSサーバー自動取得(DHCP)設定',
     toggleHeader: '# IpName2 ネットワークアダプター電源制御スクリプト',
     enableIpv6Cmd: '# ネットワークアダプター IPv6 (ms_tcpip6) プロトコル有効化',
-    disableIpv6Cmd: '# ネットワークアダプター IPv6 (ms_tcpip6) プロトコル無効化'
+    disableIpv6Cmd: '# ネットワークアダプター IPv6 (ms_tcpip6) プロトコル無効化',
+    flushDnsCmd: '# DNSリゾルバーキャッシュをフラッシュ (ipconfig /flushdns)',
+    dhcpRenewHeader: '# IpName2 DHCP IPリース更新スクリプト',
+    dhcpReleaseCmd: '# DHCP IPリース解放',
+    dhcpRenewCmd: '# DHCP IPリース更新'
   },
   zh: {
     sysHeader: '# IpName2 系统配置修改脚本',
@@ -92,7 +110,11 @@ const SCRIPT_COMMENTS: Record<Language, ScriptComments> = {
     dnsDhcpCmd: '# 配置自动获取 DNS (DHCP)',
     toggleHeader: '# IpName2 网络适配器开关控制脚本',
     enableIpv6Cmd: '# 启用网络适配器 IPv6 (ms_tcpip6) 协议',
-    disableIpv6Cmd: '# 禁用网络适配器 IPv6 (ms_tcpip6) 协议'
+    disableIpv6Cmd: '# 禁用网络适配器 IPv6 (ms_tcpip6) 协议',
+    flushDnsCmd: '# 刷新 DNS 解析缓存 (ipconfig /flushdns)',
+    dhcpRenewHeader: '# IpName2 DHCP IP 租约续订脚本',
+    dhcpReleaseCmd: '# 释放 DHCP IP 租约',
+    dhcpRenewCmd: '# 续订 DHCP IP 租约'
   }
 };
 
@@ -140,6 +162,57 @@ function saveStartupSnapshot(systemInfo: SystemInfo, adapters: NetworkAdapter[])
   } catch {}
 }
 
+function cloneAdapter(adapter: NetworkAdapter): NetworkAdapter {
+  return {
+    ...adapter,
+    additionalIps: (adapter.additionalIps || []).map(sec => ({ ...sec }))
+  };
+}
+
+function areAdapterConfigsEqual(a: NetworkAdapter, b: NetworkAdapter): boolean {
+  const secA = (a.additionalIps || []).map(s => `${(s.ipAddress || '').trim()}/${(s.subnetMask || '').trim()}/${s.skipAsSource !== false}`).join('|');
+  const secB = (b.additionalIps || []).map(s => `${(s.ipAddress || '').trim()}/${(s.subnetMask || '').trim()}/${s.skipAsSource !== false}`).join('|');
+  return (
+    a.isEnabled === b.isEnabled &&
+    a.isDhcp === b.isDhcp &&
+    (a.ipAddress || '').trim() === (b.ipAddress || '').trim() &&
+    (a.subnetMask || '').trim() === (b.subnetMask || '').trim() &&
+    (a.gateway || '').trim() === (b.gateway || '').trim() &&
+    (a.primaryDns || '').trim() === (b.primaryDns || '').trim() &&
+    (a.secondaryDns || '').trim() === (b.secondaryDns || '').trim() &&
+    secA === secB
+  );
+}
+
+function loadAdapterBackups(): AdapterBackupEntry[] {
+  try {
+    const raw = safeStorage.getItem(ADAPTER_BACKUPS_KEY);
+    if (!raw) return [];
+    const parsed = JSON.parse(raw);
+    if (!Array.isArray(parsed)) return [];
+    return parsed
+      .filter((item): item is AdapterBackupEntry =>
+        item &&
+        typeof item.id === 'string' &&
+        typeof item.timestamp === 'number' &&
+        typeof item.adapterId === 'string' &&
+        typeof item.adapterName === 'string' &&
+        (item.reason === 'auto' || item.reason === 'manual') &&
+        item.config &&
+        typeof item.config === 'object'
+      )
+      .slice(0, MAX_ADAPTER_BACKUPS);
+  } catch {
+    return [];
+  }
+}
+
+function persistAdapterBackups(entries: AdapterBackupEntry[]): void {
+  try {
+    safeStorage.setItem(ADAPTER_BACKUPS_KEY, JSON.stringify(entries.slice(0, MAX_ADAPTER_BACKUPS)));
+  } catch {}
+}
+
 function isValidIPv4(ip: string): boolean {
   if (!ip) return false;
   const parts = ip.trim().split('.');
@@ -170,6 +243,71 @@ function isValidSubnetMask(mask: string): boolean {
 
 function escapePsDoubleQuoted(value: string): string {
   return value.replace(/`/g, '``').replace(/\$/g, '`$').replace(/"/g, '`"');
+}
+
+function buildNetshWrapperScript(headerComment: string, bodyScript: string): string {
+  return `
+    $ErrorActionPreference = 'Stop';
+    function Invoke-NetStep([scriptblock]$Step) {
+      $global:LASTEXITCODE = 0
+      $stepOut = & $Step 2>&1
+      if ($LASTEXITCODE -ne 0) {
+        $msg = ($stepOut | Out-String).Trim()
+        if (-not $msg) { $msg = "netsh exited with code $LASTEXITCODE" }
+        throw $msg
+      }
+    }
+    try {
+      ${headerComment}
+      ${bodyScript}
+      exit 0
+    } catch {
+      Write-Error $_
+      exit 1
+    }
+  `;
+}
+
+function buildAdapterIpNetshScript(adapter: NetworkAdapter, safeAdapterName: string, comments: ScriptComments): string {
+  let script = '';
+  const primaryIp = (adapter.ipAddress || '').trim();
+  const subnetMask = (adapter.subnetMask || '').trim();
+  const gateway = (adapter.gateway || '').trim();
+  const dns1 = (adapter.primaryDns || '').trim();
+  const dns2 = (adapter.secondaryDns || '').trim();
+
+  if (adapter.isDhcp) {
+    script += `${comments.dhcpCmd}\nInvoke-NetStep { netsh interface ipv4 set address name="${safeAdapterName}" source=dhcp }\n`;
+    script += `Invoke-NetStep { netsh interface ipv4 set dns name="${safeAdapterName}" source=dhcp }\n`;
+  } else {
+    const gw = gateway ? ` gateway=${gateway}` : '';
+    script += `${comments.primaryIpCmd}\nInvoke-NetStep { netsh interface ipv4 set address name="${safeAdapterName}" source=static address=${primaryIp} mask=${subnetMask}${gw} }\n`;
+
+    if (adapter.additionalIps && adapter.additionalIps.length > 0) {
+      for (const sec of adapter.additionalIps) {
+        const secIp = (sec.ipAddress || '').trim();
+        const secMask = (sec.subnetMask || '').trim();
+        if (secIp && secMask) {
+          const isProtected = sec.skipAsSource !== false;
+          const skipFlag = isProtected ? 'skipassource=true' : 'skipassource=false';
+          const secComment = isProtected ? comments.secondaryIpProtectedCmd : comments.secondaryIpCmd;
+          script += `${secComment}\nInvoke-NetStep { netsh interface ipv4 add address name="${safeAdapterName}" address=${secIp} mask=${secMask} ${skipFlag} }\n`;
+        }
+      }
+    }
+
+    if (dns1) {
+      script += `${comments.dnsStaticCmd}\nInvoke-NetStep { netsh interface ipv4 set dns name="${safeAdapterName}" source=static address=${dns1} validate=no }\n`;
+      if (dns2 && dns2 !== dns1) {
+        script += `Invoke-NetStep { netsh interface ipv4 add dns name="${safeAdapterName}" address=${dns2} index=2 validate=no }\n`;
+      }
+    } else if (dns2) {
+      script += `${comments.dnsStaticCmd}\nInvoke-NetStep { netsh interface ipv4 set dns name="${safeAdapterName}" source=static address=${dns2} validate=no }\n`;
+    } else {
+      script += `${comments.dnsDhcpCmd}\nInvoke-NetStep { netsh interface ipv4 set dns name="${safeAdapterName}" source=dhcp }\n`;
+    }
+  }
+  return script;
 }
 
 export function isFilterOrPseudoAdapter(name: string, description?: string): boolean {
@@ -470,9 +608,17 @@ export function useSystemConfig() {
   const [originalAdapters, setOriginalAdapters] = useState<NetworkAdapter[]>(() =>
     initialSnapshotRef.current?.adapters ?? []
   );
+  const originalAdaptersRef = useRef<NetworkAdapter[]>(originalAdapters);
+  originalAdaptersRef.current = originalAdapters;
+
+  const [backups, setBackups] = useState<AdapterBackupEntry[]>(() => loadAdapterBackups());
+  const backupsRef = useRef<AdapterBackupEntry[]>(backups);
+  backupsRef.current = backups;
 
   const [isLoaded, setIsLoaded] = useState<boolean>(hasInitialCache);
   const [isBackgroundSyncing, setIsBackgroundSyncing] = useState<boolean>(false);
+  const [isFlushingDns, setIsFlushingDns] = useState<boolean>(false);
+  const [isRenewingDhcp, setIsRenewingDhcp] = useState<boolean>(false);
   const [pendingComputerName, setPendingComputerName] = useState<string | null>(null);
 
   const isMountedRef = useRef<boolean>(true);
@@ -1201,6 +1347,55 @@ try {
     };
   }, []);
 
+  const appendBackup = useCallback((adapter: NetworkAdapter, reason: 'auto' | 'manual'): boolean => {
+    if (!adapter || adapter.id === 'loading' || adapter.id === 'error') return false;
+    const prev = backupsRef.current;
+    const latestSameAdapter = prev.find(
+      b => b.adapterId === adapter.id || b.adapterName.toLowerCase() === adapter.name.toLowerCase()
+    );
+    if (reason === 'auto' && latestSameAdapter && areAdapterConfigsEqual(latestSameAdapter.config, adapter)) {
+      return false;
+    }
+    const entry: AdapterBackupEntry = {
+      id: `${Date.now()}-${Math.random().toString(36).slice(2, 8)}`,
+      timestamp: Date.now(),
+      adapterId: adapter.id,
+      adapterName: adapter.name,
+      reason,
+      config: cloneAdapter(adapter)
+    };
+    const next = [entry, ...prev].slice(0, MAX_ADAPTER_BACKUPS);
+    backupsRef.current = next;
+    setBackups(next);
+    persistAdapterBackups(next);
+    return true;
+  }, []);
+
+  const createManualBackup = useCallback((adapterId: string) => {
+    const adapter =
+      originalAdaptersRef.current.find(a => a.id === adapterId) ||
+      adaptersRef.current.find(a => a.id === adapterId);
+    if (!adapter) return;
+    if (appendBackup(adapter, 'manual')) {
+      showToast(t('backupCreatedToast').replace('{name}', adapter.name), 'success');
+    }
+  }, [appendBackup, showToast, t]);
+
+  const deleteBackup = useCallback((backupId: string) => {
+    const next = backupsRef.current.filter(b => b.id !== backupId);
+    backupsRef.current = next;
+    setBackups(next);
+    persistAdapterBackups(next);
+    showToast(t('backupDeletedToast'), 'info');
+  }, [showToast, t]);
+
+  const clearBackups = useCallback(() => {
+    backupsRef.current = [];
+    setBackups([]);
+    persistAdapterBackups([]);
+    showToast(t('backupClearedToast'), 'info');
+  }, [showToast, t]);
+
   const saveSystemInfo = useCallback(async () => {
     if (isSavingRef.current) return;
     isSavingRef.current = true;
@@ -1417,38 +1612,7 @@ try {
             }
           }
 
-          if (adapter.isDhcp) {
-            script += `${comments.dhcpCmd}\nInvoke-NetStep { netsh interface ipv4 set address name="${safeAdapterName}" source=dhcp }\n`;
-            script += `Invoke-NetStep { netsh interface ipv4 set dns name="${safeAdapterName}" source=dhcp }\n`;
-          } else {
-            const gw = gateway ? ` gateway=${gateway}` : '';
-            script += `${comments.primaryIpCmd}\nInvoke-NetStep { netsh interface ipv4 set address name="${safeAdapterName}" source=static address=${primaryIp} mask=${subnetMask}${gw} }\n`;
-            
-            // Add secondary / multiple IP addresses (SkipAsSource=true by default to protect Primary IP internet routing)
-            if (adapter.additionalIps && adapter.additionalIps.length > 0) {
-              for (const sec of adapter.additionalIps) {
-                const secIp = (sec.ipAddress || '').trim();
-                const secMask = (sec.subnetMask || '').trim();
-                if (secIp && secMask) {
-                  const isProtected = sec.skipAsSource !== false;
-                  const skipFlag = isProtected ? 'skipassource=true' : 'skipassource=false';
-                  const secComment = isProtected ? comments.secondaryIpProtectedCmd : comments.secondaryIpCmd;
-                  script += `${secComment}\nInvoke-NetStep { netsh interface ipv4 add address name="${safeAdapterName}" address=${secIp} mask=${secMask} ${skipFlag} }\n`;
-                }
-              }
-            }
-
-            if (dns1) {
-              script += `${comments.dnsStaticCmd}\nInvoke-NetStep { netsh interface ipv4 set dns name="${safeAdapterName}" source=static address=${dns1} validate=no }\n`;
-              if (dns2 && dns2 !== dns1) {
-                script += `Invoke-NetStep { netsh interface ipv4 add dns name="${safeAdapterName}" address=${dns2} index=2 validate=no }\n`;
-              }
-            } else if (dns2) {
-              script += `${comments.dnsStaticCmd}\nInvoke-NetStep { netsh interface ipv4 set dns name="${safeAdapterName}" source=static address=${dns2} validate=no }\n`;
-            } else {
-              script += `${comments.dnsDhcpCmd}\nInvoke-NetStep { netsh interface ipv4 set dns name="${safeAdapterName}" source=dhcp }\n`;
-            }
-          }
+          script += buildAdapterIpNetshScript(adapter, safeAdapterName, comments);
         }
       }
 
@@ -1457,26 +1621,12 @@ try {
         return;
       }
 
-      const wrappedScript = `
-        $ErrorActionPreference = 'Stop';
-        function Invoke-NetStep([scriptblock]$Step) {
-          $global:LASTEXITCODE = 0
-          $stepOut = & $Step 2>&1
-          if ($LASTEXITCODE -ne 0) {
-            $msg = ($stepOut | Out-String).Trim()
-            if (-not $msg) { $msg = "netsh exited with code $LASTEXITCODE" }
-            throw $msg
-          }
-        }
-        try {
-          ${comments.netHeader}
-          ${script}
-          exit 0
-        } catch {
-          Write-Error $_
-          exit 1
-        }
-      `;
+      // Automatically snapshot the pre-change adapter configuration before modifying the OS
+      if (originalAdapter && adapter && !areAdapterConfigsEqual(originalAdapter, adapter)) {
+        appendBackup(originalAdapter, 'auto');
+      }
+
+      const wrappedScript = buildNetshWrapperScript(comments.netHeader, script);
 
       if (isTauriEnv()) {
         const response = await executePowerShell(wrappedScript, !systemInfo.isAdmin);
@@ -1564,7 +1714,222 @@ try {
         setIsSaving(false);
       }
     }
-  }, [originalAdapters, systemInfo, fetchInitialData, language, t, showToast]);
+  }, [originalAdapters, systemInfo, fetchInitialData, appendBackup, language, t, showToast]);
+
+  const restoreAdapterBackup = useCallback(async (backupId: string) => {
+    if (isSavingRef.current) return;
+    isSavingRef.current = true;
+    setIsSaving(true);
+    try {
+      const entry = backupsRef.current.find(b => b.id === backupId);
+      if (!entry) return;
+
+      const comments = getScriptComments(language);
+      const liveAdapter =
+        adaptersRef.current.find(a => a.id === entry.adapterId) ||
+        adaptersRef.current.find(a => a.name.toLowerCase() === entry.adapterName.toLowerCase());
+      const liveOriginal =
+        originalAdaptersRef.current.find(a => a.id === entry.adapterId) ||
+        originalAdaptersRef.current.find(a => a.name.toLowerCase() === entry.adapterName.toLowerCase());
+
+      const targetName = liveAdapter?.name || entry.adapterName;
+      const safeAdapterName = escapePsDoubleQuoted(targetName);
+      const cfg = entry.config;
+
+      let script = '';
+      if (liveOriginal && liveOriginal.isEnabled !== cfg.isEnabled) {
+        script += cfg.isEnabled
+          ? `${comments.enableCmd}\nEnable-NetAdapter -Name "${safeAdapterName}" -Confirm:$false\nStart-Sleep -Seconds 2\n`
+          : `${comments.disableCmd}\nDisable-NetAdapter -Name "${safeAdapterName}" -Confirm:$false\n`;
+      }
+      if (cfg.isEnabled) {
+        script += buildAdapterIpNetshScript(cfg, safeAdapterName, comments);
+      }
+
+      if (!script) {
+        showToast(t('backupRestoreErrorToast'), 'error');
+        return;
+      }
+
+      // Auto-backup current state before restoring so the restore itself is reversible
+      if (liveOriginal && !areAdapterConfigsEqual(liveOriginal, cfg)) {
+        appendBackup(liveOriginal, 'auto');
+      }
+
+      const wrappedScript = buildNetshWrapperScript(comments.netHeader, script);
+
+      if (isTauriEnv()) {
+        const response = await executePowerShell(wrappedScript, !systemInfo.isAdmin);
+        if (!isMountedRef.current) return;
+
+        if (response.code !== 0) {
+          console.error('Restore PowerShell Error:', response.code, response.stderr || response.stdout);
+          showToast(t('backupRestoreErrorToast'), 'error');
+          return;
+        }
+
+        if (liveAdapter) {
+          dirtyAdapterIdsRef.current.delete(liveAdapter.id);
+        }
+        showToast(t('backupRestoreSuccessToast').replace('{name}', targetName), 'success');
+        await new Promise(resolve => setTimeout(resolve, 450));
+        if (isMountedRef.current) {
+          await fetchInitialData({ forceOverwrite: true });
+        }
+      } else {
+        // Web Preview Mock
+        console.log('Mock restoreAdapterBackup executed with script:', wrappedScript);
+        const restoredId = liveAdapter?.id || entry.adapterId;
+        const applyRestored = (list: NetworkAdapter[]) =>
+          list.map(a =>
+            a.id === restoredId || a.name.toLowerCase() === targetName.toLowerCase()
+              ? {
+                  ...a,
+                  isEnabled: cfg.isEnabled,
+                  status: (cfg.isEnabled ? (cfg.ipAddress || cfg.isDhcp ? 'Connected' : 'Disconnected') : 'Disabled') as NetworkAdapter['status'],
+                  isDhcp: cfg.isDhcp,
+                  ipAddress: cfg.ipAddress,
+                  subnetMask: cfg.subnetMask,
+                  gateway: cfg.gateway,
+                  primaryDns: cfg.primaryDns,
+                  secondaryDns: cfg.secondaryDns,
+                  additionalIps: (cfg.additionalIps || []).map(sec => ({ ...sec }))
+                }
+              : a
+          );
+        const nextAdapters = applyRestored(adaptersRef.current);
+        const nextOrig = applyRestored(originalAdaptersRef.current);
+        dirtyAdapterIdsRef.current.delete(restoredId);
+        setAdaptersState(nextAdapters);
+        setOriginalAdapters(nextOrig);
+        saveStartupSnapshot(systemInfo, nextOrig);
+        showToast(t('backupRestoreMockToast').replace('{name}', targetName), 'success');
+      }
+    } catch (error) {
+      console.error('Failed to restore adapter backup:', error);
+      if (isMountedRef.current) {
+        showToast(t('backupRestoreErrorToast'), 'error');
+      }
+    } finally {
+      isSavingRef.current = false;
+      if (isMountedRef.current) {
+        setIsSaving(false);
+      }
+    }
+  }, [systemInfo, fetchInitialData, appendBackup, language, t, showToast]);
+
+  const flushDnsCache = useCallback(async () => {
+    if (isFlushingDns) return;
+    setIsFlushingDns(true);
+    try {
+      const comments = getScriptComments(language);
+      if (isTauriEnv()) {
+        const script = buildNetshWrapperScript(
+          comments.flushDnsCmd,
+          'Invoke-NetStep { ipconfig /flushdns }'
+        );
+        const response = await executePowerShell(script, false);
+        if (!isMountedRef.current) return;
+        if (response.code !== 0) {
+          console.error('Flush DNS Error:', response.code, response.stderr || response.stdout);
+          showToast(t('dnsFlushErrorToast'), 'error');
+        } else {
+          showToast(t('dnsFlushSuccessToast'), 'success');
+        }
+      } else {
+        await new Promise(resolve => setTimeout(resolve, 250));
+        if (isMountedRef.current) {
+          showToast(t('dnsFlushSuccessMockToast'), 'success');
+        }
+      }
+    } catch (error) {
+      console.error('Failed to flush DNS cache:', error);
+      if (isMountedRef.current) {
+        showToast(t('dnsFlushErrorToast'), 'error');
+      }
+    } finally {
+      if (isMountedRef.current) {
+        setIsFlushingDns(false);
+      }
+    }
+  }, [isFlushingDns, language, t, showToast]);
+
+  const renewDhcpLease = useCallback(async (adapterId?: string) => {
+    if (isSavingRef.current || isRenewingDhcp) return;
+    const allAdapters = adaptersRef.current.filter(a => a.id !== 'loading' && a.id !== 'error');
+    const selected = adapterId ? allAdapters.find(a => a.id === adapterId) : undefined;
+    const targetSingle = Boolean(selected && selected.isEnabled && selected.isDhcp);
+    const hasAnyEnabledDhcp = allAdapters.some(a => a.isEnabled && a.isDhcp);
+
+    if (!targetSingle && !hasAnyEnabledDhcp) {
+      showToast(t('dhcpRenewNoAdapterToast'), 'info');
+      return;
+    }
+
+    isSavingRef.current = true;
+    setIsSaving(true);
+    setIsRenewingDhcp(true);
+    try {
+      const comments = getScriptComments(language);
+      if (isTauriEnv()) {
+        const body = targetSingle && selected
+          ? [
+              comments.dhcpReleaseCmd,
+              `$global:LASTEXITCODE = 0`,
+              `ipconfig /release "${escapePsDoubleQuoted(selected.name)}" 2>&1 | Out-Null`,
+              comments.dhcpRenewCmd,
+              `Invoke-NetStep { ipconfig /renew "${escapePsDoubleQuoted(selected.name)}" }`
+            ].join('\n')
+          : [
+              comments.dhcpReleaseCmd,
+              `$dhcpTargets = @(Get-NetIPInterface -AddressFamily IPv4 -Dhcp Enabled -ErrorAction SilentlyContinue | Where-Object { $_.ConnectionState -eq 'Connected' } | Select-Object -ExpandProperty InterfaceAlias -Unique)`,
+              `if ($dhcpTargets.Count -eq 0) { throw "NO_DHCP_ADAPTER" }`,
+              `foreach ($n in $dhcpTargets) { $global:LASTEXITCODE = 0; ipconfig /release "$n" 2>&1 | Out-Null }`,
+              comments.dhcpRenewCmd,
+              `foreach ($n in $dhcpTargets) { Invoke-NetStep { ipconfig /renew "$n" } }`
+            ].join('\n');
+
+        const wrappedScript = buildNetshWrapperScript(comments.dhcpRenewHeader, body);
+        const response = await executePowerShell(wrappedScript, !systemInfo.isAdmin);
+        if (!isMountedRef.current) return;
+
+        if (response.code !== 0) {
+          const outText = `${response.stderr || ''} ${response.stdout || ''}`;
+          if (outText.includes('NO_DHCP_ADAPTER')) {
+            showToast(t('dhcpRenewNoAdapterToast'), 'info');
+          } else {
+            console.error('DHCP Renew Error:', response.code, response.stderr || response.stdout);
+            showToast(t('dhcpRenewErrorToast'), 'error');
+          }
+        } else {
+          showToast(
+            t('dhcpRenewSuccessToast').replace('{name}', targetSingle && selected ? selected.name : 'DHCP'),
+            'success'
+          );
+          await fetchInitialData();
+        }
+      } else {
+        await new Promise(resolve => setTimeout(resolve, 450));
+        if (isMountedRef.current) {
+          showToast(
+            t('dhcpRenewSuccessMockToast').replace('{name}', targetSingle && selected ? selected.name : 'DHCP'),
+            'success'
+          );
+        }
+      }
+    } catch (error) {
+      console.error('Failed to renew DHCP lease:', error);
+      if (isMountedRef.current) {
+        showToast(t('dhcpRenewErrorToast'), 'error');
+      }
+    } finally {
+      isSavingRef.current = false;
+      if (isMountedRef.current) {
+        setIsSaving(false);
+        setIsRenewingDhcp(false);
+      }
+    }
+  }, [isRenewingDhcp, systemInfo.isAdmin, fetchInitialData, language, t, showToast]);
 
   const updateAdapter = useCallback((id: string, fieldOrUpdates: keyof NetworkAdapter | Partial<NetworkAdapter>, value?: any) => {
     dirtyAdapterIdsRef.current.add(id);
@@ -1888,11 +2253,20 @@ try {
     systemInfo,
     originalSystemInfo,
     adapters,
+    backups,
     isSaving,
+    isFlushingDns,
+    isRenewingDhcp,
     toast,
     pendingComputerName,
     saveSystemInfo,
     saveNetworkConfig,
+    restoreAdapterBackup,
+    createManualBackup,
+    deleteBackup,
+    clearBackups,
+    flushDnsCache,
+    renewDhcpLease,
     toggleAdapterEnabled,
     toggleAdapterIpv6,
     updateAdapter,

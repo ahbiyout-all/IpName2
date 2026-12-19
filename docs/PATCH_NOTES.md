@@ -2,6 +2,22 @@
 
 본 문서는 **AhBiYout IpName2**의 버전별 업데이트 및 버그 수정 내역을 기록합니다.
 
+## [v1.18.0] - 2026-12-18
+
+### 1. 현장별 IP 프로필 저장·원클릭 전환, JSON 내보내기/불러오기 및 수동 어댑터 새로고침 추가
+* **현장별 IP 프로필 관리 및 원클릭 어댑터 적용 (`src/types.ts`, `src/hooks/useSystemConfig.ts`, `src/components/BackupRestoreModal.tsx`)**:
+  - `IpProfileConfig`·`IpProfileEntry` 데이터 모델을 신설하고 `localStorage`(`ipname2_ip_profiles_v1`, 최대 50건) 영속 저장소를 구축했습니다.
+  - 기존 `BackupRestoreModal.tsx`에 **`[IP 프로필]` / `[자동 백업]`** 세그먼트 탭을 통합해 650×920 단일 화면 레이아웃을 유지한 채 현장별 DHCP·고정 IP·서브넷 마스크(`isValidSubnetMask` 연속 비트 검증)·게이트웨이·기본/보조 DNS·다중 보조 IP(`SkipAsSource`) 프리셋을 등록·편집·검색·삭제할 수 있습니다.
+  - 프로필 카드의 **`[적용]`** 클릭 시 `ConfirmModal` 확인 후 대상 어댑터가 비활성화 상태인 경우 먼저 활성화하고, 기존 라이브 구성을 자동 백업(`reason: 'auto'`)한 뒤 `applyProfileToAdapter()`로 원클릭 일괄 적용합니다. 또한 `[자동 백업]` 탭의 스냅샷에서 `BookmarkPlus` 버튼으로 즉시 재사용 가능한 IP 프로필로 승격할 수 있습니다.
+* **IP 프로필 JSON 내보내기·불러오기 및 수동 어댑터 새로고침 (`src/App.tsx`, `src/hooks/useSystemConfig.ts`)**:
+  - 프로필 목록을 스키마(`ipname2-ip-profiles`, `schemaVersion: 1`) 기반 `ipname2-profiles-YYYYMMDD.json` 파일로 백업 내보내기(`exportProfilesJson`)하고, JSON 파일 불러오기(`importProfilesJson`) 시 엄격 IPv4/연속 서브넷 검증 후 동일 이름 프로필 병합 업데이트 및 신규 추가를 지원합니다.
+  - 네트워크 어댑터 헤더 바에 **`수동 어댑터 새로고침`**(`refreshAdapters`) 버튼을 추가해 케이블 연결·VPN 어댑터 변경 시 미저장 편집(`dirtyAdapterIdsRef`)을 보호하면서 즉시 어댑터 목록과 IP 상태를 최신화할 수 있습니다.
+  - 한국어·영어·일본어·중국어(`ko/en/ja/zh`) 4개 언어에 프로필/백업·JSON·새로고침 관련 44개 키를 대칭 추가했습니다 (총 344키 × 4개 국어 100% 일치).
+* **버전 삼중 동기화 (`v1.18.0`) 및 문서 갱신**:
+  - Semantic Versioning **MINOR** 승급(`1.17.2` ➔ `1.18.0`)을 적용해 10지점 버전 락스텝, 빌드 스크립트, 다국어 README 4종, `ROADMAP-049` 및 `/docs/` 기술 문서 전체를 동기화했습니다.
+
+---
+
 ## [v1.17.2] - 2026-12-18
 
 ### 1. 왼쪽 하단 푸터 화면 확대/축소 슬라이더 추가 및 배율 영속화

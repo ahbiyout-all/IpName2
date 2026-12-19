@@ -1,5 +1,5 @@
 import React, { useState, useEffect, useMemo, useRef, lazy, Suspense, ErrorInfo, ReactNode } from 'react';
-import { Network, Wifi, ShieldAlert, Terminal, Activity, Layers, Zap, RefreshCw, SlidersHorizontal, Eraser, History } from 'lucide-react';
+import { Network, Wifi, ShieldAlert, Terminal, Activity, Layers, Zap, RefreshCw, SlidersHorizontal, Eraser, Bookmark } from 'lucide-react';
 import { useSystemConfig, isVirtualAdapter, isGhostOrInvalidAdapter } from './hooks/useSystemConfig';
 import { Header } from './components/Header';
 import { SystemSection } from './components/SystemSection';
@@ -12,7 +12,7 @@ import { useGitHubUpdate } from './hooks/useGitHubUpdate';
 import { useLanguage } from './contexts/LanguageContext';
 import { isTauriEnv } from './lib/powershell';
 import { safeStorage } from './lib/storage';
-import { AdapterBackupEntry, NativePingResult } from './types';
+import { AdapterBackupEntry, IpProfileEntry, NativePingResult } from './types';
 
 const MIN_UI_ZOOM = 75;
 const MAX_UI_ZOOM = 125;
@@ -74,10 +74,12 @@ const AppContent: React.FC = () => {
   const {
     isLoaded,
     isBackgroundSyncing,
+    isRefreshingAdapters,
     systemInfo,
     originalSystemInfo,
     adapters,
     backups,
+    profiles,
     isSaving,
     isFlushingDns,
     isRenewingDhcp,
@@ -89,6 +91,12 @@ const AppContent: React.FC = () => {
     createManualBackup,
     deleteBackup,
     clearBackups,
+    saveProfile,
+    deleteProfile,
+    exportProfilesJson,
+    importProfilesJson,
+    applyProfileToAdapter,
+    refreshAdapters,
     flushDnsCache,
     renewDhcpLease,
     toggleAdapterEnabled,
@@ -106,7 +114,8 @@ const AppContent: React.FC = () => {
     | { type: 'reboot'; id?: string }
     | { type: 'toggle-adapter'; id: string; targetState: boolean; adapterName: string }
     | { type: 'dhcp-renew'; adapterId?: string; targetName?: string; isAllDhcp: boolean }
-    | { type: 'restore-backup'; backup: AdapterBackupEntry };
+    | { type: 'restore-backup'; backup: AdapterBackupEntry }
+    | { type: 'apply-profile'; profile: IpProfileEntry; adapterId: string; adapterName: string };
 
   type PingDisplayState =
     | { kind: 'idle' }
@@ -399,16 +408,25 @@ const AppContent: React.FC = () => {
                 {t('networkAdapters')}
               </h2>
               {validAdapters.length > 0 && (
-                <span className="text-[10px] font-mono font-bold px-1.5 py-0.5 rounded bg-[var(--card)] border border-[var(--border)] text-[var(--text-muted)]">
+                <span className="text-[10px] font-mono font-bold tabular-nums px-1.5 py-0.5 rounded bg-[var(--card)] border border-[var(--border)] text-[var(--text-muted)]">
                   {displayAdapters.length}/{validAdapters.length}
                 </span>
               )}
+              <button
+                type="button"
+                onClick={() => refreshAdapters(true)}
+                disabled={isRefreshingAdapters || isSaving}
+                className="p-1 rounded-md bg-[var(--card)] border border-[var(--border)] text-[var(--text-muted)] hover:text-primary hover:border-primary/40 disabled:opacity-40 disabled:cursor-not-allowed transition-colors cursor-pointer"
+                title={t('refreshAdaptersTooltip')}
+                aria-label={t('refreshAdaptersTooltip')}
+              >
+                <RefreshCw size={11} className={isRefreshingAdapters || isBackgroundSyncing ? 'animate-spin text-primary' : ''} />
+              </button>
               {isBackgroundSyncing && (
                 <span
-                  className="inline-flex items-center gap-1 text-[10px] font-medium px-1.5 py-0.5 rounded bg-primary/10 border border-primary/20 text-primary"
+                  className="inline-flex items-center gap-1 text-[10px] font-medium text-primary"
                   title={t('syncingAdapters')}
                 >
-                  <RefreshCw size={10} className="animate-spin" />
                   <span className="hidden sm:inline">{t('syncingAdapters')}</span>
                 </span>
               )}
@@ -615,13 +633,13 @@ const AppContent: React.FC = () => {
             type="button"
             onClick={() => setIsBackupModalOpen(true)}
             className="card py-1.5 px-2 flex items-center justify-center gap-1.5 hover:bg-[var(--card-hover)] transition-colors border border-[var(--border)] cursor-pointer active:scale-[0.98] whitespace-nowrap"
-            title={t('backupModalTitle')}
+            title={t('profilesAndBackupsModalTitle')}
           >
-            <History size={14} className="text-primary shrink-0" />
-            <span className="text-[11px] font-bold truncate">{t('backupRestore')}</span>
-            {backups.length > 0 && (
-              <span className="text-[9px] font-mono font-bold px-1 py-0.5 rounded bg-primary/15 text-primary leading-none shrink-0">
-                {backups.length}
+            <Bookmark size={14} className="text-primary shrink-0" />
+            <span className="text-[11px] font-bold truncate">{t('profilesAndBackupsBtn')}</span>
+            {(profiles.length > 0 || backups.length > 0) && (
+              <span className="text-[9px] font-mono font-bold tabular-nums px-1 py-0.5 rounded bg-primary/15 text-primary leading-none shrink-0">
+                {profiles.length + backups.length}
               </span>
             )}
           </button>
@@ -651,6 +669,8 @@ const AppContent: React.FC = () => {
                 renewDhcpLease(confirmAction.adapterId);
               } else if (confirmAction?.type === 'restore-backup') {
                 restoreAdapterBackup(confirmAction.backup.id);
+              } else if (confirmAction?.type === 'apply-profile') {
+                applyProfileToAdapter(confirmAction.profile.id, confirmAction.adapterId);
               }
             }}
             title={
@@ -661,6 +681,7 @@ const AppContent: React.FC = () => {
               ) :
               confirmAction?.type === 'dhcp-renew' ? t('confirmDhcpRenewTitle') :
               confirmAction?.type === 'restore-backup' ? t('confirmRestoreBackupTitle') :
+              confirmAction?.type === 'apply-profile' ? t('confirmApplyProfileTitle') :
               t('confirmNetworkApplyTitle')
             }
             description={
@@ -679,6 +700,11 @@ const AppContent: React.FC = () => {
                   .replace('{name}', confirmAction.backup.adapterName)
                   .replace('{time}', new Date(confirmAction.backup.timestamp).toLocaleString())
               ) :
+              confirmAction?.type === 'apply-profile' ? (
+                t('confirmApplyProfileDesc')
+                  .replace('{profile}', confirmAction.profile.name)
+                  .replace('{adapter}', confirmAction.adapterName)
+              ) :
               t('confirmNetworkApplyDesc')
             }
             confirmText={
@@ -686,6 +712,8 @@ const AppContent: React.FC = () => {
                 confirmAction.targetState ? t('enableLanCard') : t('disableLanCard')
               ) : confirmAction?.type === 'restore-backup' ? (
                 t('backupRestoreBtn')
+              ) : confirmAction?.type === 'apply-profile' ? (
+                t('profileApplyBtn')
               ) : undefined
             }
             isDestructive={
@@ -702,6 +730,7 @@ const AppContent: React.FC = () => {
             isOpen={true}
             onClose={() => setIsBackupModalOpen(false)}
             backups={backups}
+            profiles={profiles}
             selectedAdapter={selectedAdapter}
             isSaving={isSaving}
             onCreateBackup={createManualBackup}
@@ -711,6 +740,21 @@ const AppContent: React.FC = () => {
             }}
             onDeleteBackup={deleteBackup}
             onClearBackups={clearBackups}
+            onSaveProfile={saveProfile}
+            onDeleteProfile={deleteProfile}
+            onRequestApplyProfile={(profile) => {
+              if (!selectedAdapter) return;
+              setIsBackupModalOpen(false);
+              setConfirmAction({
+                type: 'apply-profile',
+                profile,
+                adapterId: selectedAdapter.id,
+                adapterName: selectedAdapter.name
+              });
+            }}
+            onExportProfilesJson={exportProfilesJson}
+            onImportProfilesJson={importProfilesJson}
+            onNotify={showToast}
           />
         </Suspense>
       )}

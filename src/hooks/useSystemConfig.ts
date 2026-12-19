@@ -1,5 +1,5 @@
 import { useState, useCallback, useEffect, useRef } from 'react';
-import { SystemInfo, NetworkAdapter, AdapterBackupEntry } from '../types';
+import { SystemInfo, NetworkAdapter, AdapterBackupEntry, IpProfileConfig, IpProfileEntry } from '../types';
 import { useLanguage } from '../contexts/LanguageContext';
 import type { Language } from '../i18n/translations';
 import { executePowerShell, isTauriEnv } from '../lib/powershell';
@@ -8,6 +8,8 @@ import { safeStorage } from '../lib/storage';
 const STARTUP_CACHE_KEY = 'ipname2_startup_snapshot_v1';
 const ADAPTER_BACKUPS_KEY = 'ipname2_adapter_backups_v1';
 const MAX_ADAPTER_BACKUPS = 20;
+const IP_PROFILES_KEY = 'ipname2_ip_profiles_v1';
+const MAX_IP_PROFILES = 50;
 
 interface ScriptComments {
   sysHeader: string;
@@ -169,11 +171,18 @@ function cloneAdapter(adapter: NetworkAdapter): NetworkAdapter {
   };
 }
 
-function areAdapterConfigsEqual(a: NetworkAdapter, b: NetworkAdapter): boolean {
+type AdapterIpLike = Pick<
+  NetworkAdapter,
+  'isDhcp' | 'ipAddress' | 'subnetMask' | 'gateway' | 'primaryDns' | 'secondaryDns' | 'additionalIps'
+> & { isEnabled?: boolean };
+
+function areAdapterConfigsEqual(a: AdapterIpLike, b: AdapterIpLike): boolean {
   const secA = (a.additionalIps || []).map(s => `${(s.ipAddress || '').trim()}/${(s.subnetMask || '').trim()}/${s.skipAsSource !== false}`).join('|');
   const secB = (b.additionalIps || []).map(s => `${(s.ipAddress || '').trim()}/${(s.subnetMask || '').trim()}/${s.skipAsSource !== false}`).join('|');
+  const aEnabled = a.isEnabled !== undefined ? a.isEnabled : true;
+  const bEnabled = b.isEnabled !== undefined ? b.isEnabled : true;
   return (
-    a.isEnabled === b.isEnabled &&
+    aEnabled === bEnabled &&
     a.isDhcp === b.isDhcp &&
     (a.ipAddress || '').trim() === (b.ipAddress || '').trim() &&
     (a.subnetMask || '').trim() === (b.subnetMask || '').trim() &&
@@ -182,6 +191,45 @@ function areAdapterConfigsEqual(a: NetworkAdapter, b: NetworkAdapter): boolean {
     (a.secondaryDns || '').trim() === (b.secondaryDns || '').trim() &&
     secA === secB
   );
+}
+
+function toProfileConfig(source: AdapterIpLike): IpProfileConfig {
+  const isDhcp = !!source.isDhcp;
+  if (isDhcp) {
+    return {
+      isDhcp: true,
+      ipAddress: '',
+      subnetMask: '',
+      gateway: '',
+      primaryDns: '',
+      secondaryDns: '',
+      additionalIps: []
+    };
+  }
+  const seenIps = new Set<string>();
+  const primary = (source.ipAddress || '').trim();
+  if (primary) seenIps.add(primary);
+  const additionalIps = (source.additionalIps || [])
+    .map(sec => ({
+      ipAddress: (sec.ipAddress || '').trim(),
+      subnetMask: (sec.subnetMask || '').trim() || '255.255.255.0',
+      skipAsSource: sec.skipAsSource !== false
+    }))
+    .filter(sec => {
+      if (!sec.ipAddress || seenIps.has(sec.ipAddress)) return false;
+      seenIps.add(sec.ipAddress);
+      return true;
+    });
+
+  return {
+    isDhcp: false,
+    ipAddress: primary,
+    subnetMask: (source.subnetMask || '').trim(),
+    gateway: (source.gateway || '').trim(),
+    primaryDns: (source.primaryDns || '').trim(),
+    secondaryDns: (source.secondaryDns || '').trim(),
+    additionalIps
+  };
 }
 
 function loadAdapterBackups(): AdapterBackupEntry[] {
@@ -213,6 +261,42 @@ function persistAdapterBackups(entries: AdapterBackupEntry[]): void {
   } catch {}
 }
 
+function loadIpProfiles(): IpProfileEntry[] {
+  try {
+    const raw = safeStorage.getItem(IP_PROFILES_KEY);
+    if (!raw) return [];
+    const parsed = JSON.parse(raw);
+    if (!Array.isArray(parsed)) return [];
+    return parsed
+      .filter((item): item is IpProfileEntry =>
+        item &&
+        typeof item.id === 'string' &&
+        typeof item.name === 'string' &&
+        item.name.trim().length > 0 &&
+        typeof item.createdAt === 'number' &&
+        typeof item.updatedAt === 'number' &&
+        item.config &&
+        typeof item.config === 'object'
+      )
+      .map(item => ({
+        ...item,
+        name: item.name.trim(),
+        note: typeof item.note === 'string' ? item.note.trim() : undefined,
+        preferredAdapterName: typeof item.preferredAdapterName === 'string' ? item.preferredAdapterName.trim() : undefined,
+        config: toProfileConfig(item.config)
+      }))
+      .slice(0, MAX_IP_PROFILES);
+  } catch {
+    return [];
+  }
+}
+
+function persistIpProfiles(entries: IpProfileEntry[]): void {
+  try {
+    safeStorage.setItem(IP_PROFILES_KEY, JSON.stringify(entries.slice(0, MAX_IP_PROFILES)));
+  } catch {}
+}
+
 function isValidIPv4(ip: string): boolean {
   if (!ip) return false;
   const parts = ip.trim().split('.');
@@ -230,7 +314,7 @@ export function isValidHostIPv4(ip: string): boolean {
   return trimmed !== '0.0.0.0' && trimmed !== '255.255.255.255';
 }
 
-function isValidSubnetMask(mask: string): boolean {
+export function isValidSubnetMask(mask: string): boolean {
   if (!isValidIPv4(mask)) return false;
   const maskInt = mask
     .trim()
@@ -239,6 +323,44 @@ function isValidSubnetMask(mask: string): boolean {
   if (maskInt === 0 || maskInt === 0xffffffff) return false;
   const inv = (~maskInt) >>> 0;
   return ((inv & ((inv + 1) >>> 0)) >>> 0) === 0;
+}
+
+export type ProfileValidationErrorKey =
+  | 'ipRequired'
+  | 'invalidIp'
+  | 'invalidSubnet'
+  | 'invalidGateway'
+  | 'invalidDns'
+  | 'invalidSecondaryIp'
+  | 'duplicateIpWarning';
+
+export function validateIpProfileConfig(cfg: IpProfileConfig): ProfileValidationErrorKey | null {
+  if (cfg.isDhcp) return null;
+  const primaryIp = (cfg.ipAddress || '').trim();
+  const subnetMask = (cfg.subnetMask || '').trim();
+  const gateway = (cfg.gateway || '').trim();
+  const dns1 = (cfg.primaryDns || '').trim();
+  const dns2 = (cfg.secondaryDns || '').trim();
+
+  if (!primaryIp || !subnetMask) return 'ipRequired';
+  if (!isValidHostIPv4(primaryIp)) return 'invalidIp';
+  if (!isValidSubnetMask(subnetMask)) return 'invalidSubnet';
+  if (gateway && !isValidHostIPv4(gateway)) return 'invalidGateway';
+  if (dns1 && !isValidHostIPv4(dns1)) return 'invalidDns';
+  if (dns2 && !isValidHostIPv4(dns2)) return 'invalidDns';
+
+  if (cfg.additionalIps && cfg.additionalIps.length > 0) {
+    const seenIps = new Set<string>([primaryIp]);
+    for (const sec of cfg.additionalIps) {
+      const secIp = (sec.ipAddress || '').trim();
+      const secMask = (sec.subnetMask || '').trim();
+      if (!secIp || !isValidHostIPv4(secIp)) return 'invalidSecondaryIp';
+      if (!secMask || !isValidSubnetMask(secMask)) return 'invalidSubnet';
+      if (seenIps.has(secIp)) return 'duplicateIpWarning';
+      seenIps.add(secIp);
+    }
+  }
+  return null;
 }
 
 function escapePsDoubleQuoted(value: string): string {
@@ -268,7 +390,11 @@ function buildNetshWrapperScript(headerComment: string, bodyScript: string): str
   `;
 }
 
-function buildAdapterIpNetshScript(adapter: NetworkAdapter, safeAdapterName: string, comments: ScriptComments): string {
+function buildAdapterIpNetshScript(
+  adapter: Pick<NetworkAdapter, 'isDhcp' | 'ipAddress' | 'subnetMask' | 'gateway' | 'primaryDns' | 'secondaryDns' | 'additionalIps'>,
+  safeAdapterName: string,
+  comments: ScriptComments
+): string {
   let script = '';
   const primaryIp = (adapter.ipAddress || '').trim();
   const subnetMask = (adapter.subnetMask || '').trim();
@@ -615,8 +741,14 @@ export function useSystemConfig() {
   const backupsRef = useRef<AdapterBackupEntry[]>(backups);
   backupsRef.current = backups;
 
+  const [profiles, setProfiles] = useState<IpProfileEntry[]>(() => loadIpProfiles());
+  const profilesRef = useRef<IpProfileEntry[]>(profiles);
+  profilesRef.current = profiles;
+
   const [isLoaded, setIsLoaded] = useState<boolean>(hasInitialCache);
   const [isBackgroundSyncing, setIsBackgroundSyncing] = useState<boolean>(false);
+  const [isRefreshingAdapters, setIsRefreshingAdapters] = useState<boolean>(false);
+  const isRefreshingRef = useRef<boolean>(false);
   const [isFlushingDns, setIsFlushingDns] = useState<boolean>(false);
   const [isRenewingDhcp, setIsRenewingDhcp] = useState<boolean>(false);
   const [pendingComputerName, setPendingComputerName] = useState<string | null>(null);
@@ -1396,6 +1528,215 @@ try {
     showToast(t('backupClearedToast'), 'info');
   }, [showToast, t]);
 
+  const saveProfile = useCallback((input: {
+    id?: string;
+    name: string;
+    note?: string;
+    preferredAdapterName?: string;
+    config: IpProfileConfig;
+  }): IpProfileEntry | null => {
+    const trimmedName = (input.name || '').trim();
+    if (!trimmedName) {
+      showToast(t('profileNameRequiredToast'), 'error');
+      return null;
+    }
+    const normalizedConfig = toProfileConfig(input.config);
+    const errKey = validateIpProfileConfig(normalizedConfig);
+    if (errKey) {
+      showToast(t(errKey), 'error');
+      return null;
+    }
+
+    const now = Date.now();
+    const existing = input.id ? profilesRef.current.find(p => p.id === input.id) : undefined;
+    let savedEntry: IpProfileEntry;
+    let next: IpProfileEntry[];
+
+    if (existing) {
+      savedEntry = {
+        ...existing,
+        name: trimmedName,
+        note: (input.note || '').trim() || undefined,
+        preferredAdapterName: (input.preferredAdapterName || existing.preferredAdapterName || '').trim() || undefined,
+        updatedAt: now,
+        config: normalizedConfig
+      };
+      next = profilesRef.current.map(p => (p.id === existing.id ? savedEntry : p));
+    } else {
+      savedEntry = {
+        id: `prof-${now}-${Math.random().toString(36).slice(2, 8)}`,
+        name: trimmedName,
+        note: (input.note || '').trim() || undefined,
+        preferredAdapterName: (input.preferredAdapterName || '').trim() || undefined,
+        createdAt: now,
+        updatedAt: now,
+        config: normalizedConfig
+      };
+      next = [savedEntry, ...profilesRef.current].slice(0, MAX_IP_PROFILES);
+    }
+
+    profilesRef.current = next;
+    setProfiles(next);
+    persistIpProfiles(next);
+    showToast(t('profileSavedToast').replace('{name}', trimmedName), 'success');
+    return savedEntry;
+  }, [showToast, t]);
+
+  const createProfileFromAdapter = useCallback((adapterId: string, name: string, note?: string): IpProfileEntry | null => {
+    const adapter =
+      adaptersRef.current.find(a => a.id === adapterId) ||
+      originalAdaptersRef.current.find(a => a.id === adapterId);
+    if (!adapter || adapter.id === 'loading' || adapter.id === 'error') return null;
+    return saveProfile({
+      name,
+      note,
+      preferredAdapterName: adapter.name,
+      config: toProfileConfig(adapter)
+    });
+  }, [saveProfile]);
+
+  const deleteProfile = useCallback((profileId: string) => {
+    const next = profilesRef.current.filter(p => p.id !== profileId);
+    profilesRef.current = next;
+    setProfiles(next);
+    persistIpProfiles(next);
+    showToast(t('profileDeletedToast'), 'info');
+  }, [showToast, t]);
+
+  const exportProfilesJson = useCallback((): string => {
+    return JSON.stringify(
+      {
+        format: 'ipname2-ip-profiles',
+        schemaVersion: 1,
+        exportedAt: new Date().toISOString(),
+        profiles: profilesRef.current
+      },
+      null,
+      2
+    );
+  }, []);
+
+  const importProfilesJson = useCallback((jsonText: string): { added: number; updated: number; skipped: number } | null => {
+    try {
+      const parsed = JSON.parse(jsonText);
+      const rawList = Array.isArray(parsed)
+        ? parsed
+        : parsed && typeof parsed === 'object' && Array.isArray(parsed.profiles)
+        ? parsed.profiles
+        : null;
+      if (!rawList) {
+        showToast(t('profileImportInvalidToast'), 'error');
+        return null;
+      }
+
+      let added = 0;
+      let updated = 0;
+      let skipped = 0;
+      const working = [...profilesRef.current];
+      const now = Date.now();
+
+      for (let i = 0; i < rawList.length; i++) {
+        const rawItem = rawList[i];
+        if (!rawItem || typeof rawItem !== 'object' || typeof rawItem.name !== 'string' || !rawItem.config || typeof rawItem.config !== 'object') {
+          skipped++;
+          continue;
+        }
+        const trimmedName = rawItem.name.trim();
+        if (!trimmedName) {
+          skipped++;
+          continue;
+        }
+        const normalizedCfg = toProfileConfig(rawItem.config);
+        if (validateIpProfileConfig(normalizedCfg)) {
+          skipped++;
+          continue;
+        }
+
+        const existingIndex = working.findIndex(p => p.name.toLowerCase() === trimmedName.toLowerCase());
+        const note = typeof rawItem.note === 'string' && rawItem.note.trim() ? rawItem.note.trim() : undefined;
+        const preferredAdapterName =
+          typeof rawItem.preferredAdapterName === 'string' && rawItem.preferredAdapterName.trim()
+            ? rawItem.preferredAdapterName.trim()
+            : undefined;
+
+        if (existingIndex >= 0) {
+          working[existingIndex] = {
+            ...working[existingIndex],
+            name: trimmedName,
+            note,
+            preferredAdapterName,
+            updatedAt: now,
+            config: normalizedCfg
+          };
+          updated++;
+        } else {
+          working.unshift({
+            id: `prof-${now}-${i}-${Math.random().toString(36).slice(2, 7)}`,
+            name: trimmedName,
+            note,
+            preferredAdapterName,
+            createdAt: typeof rawItem.createdAt === 'number' ? rawItem.createdAt : now,
+            updatedAt: now,
+            config: normalizedCfg
+          });
+          added++;
+        }
+      }
+
+      if (added === 0 && updated === 0) {
+        showToast(t('profileImportEmptyToast'), 'info');
+        return { added, updated, skipped };
+      }
+
+      const trimmedList = working.slice(0, MAX_IP_PROFILES);
+      profilesRef.current = trimmedList;
+      setProfiles(trimmedList);
+      persistIpProfiles(trimmedList);
+      showToast(
+        t('profileImportSuccessToast')
+          .replace('{added}', String(added))
+          .replace('{updated}', String(updated)),
+        'success'
+      );
+      return { added, updated, skipped };
+    } catch {
+      showToast(t('profileImportInvalidToast'), 'error');
+      return null;
+    }
+  }, [showToast, t]);
+
+  const refreshAdapters = useCallback(async (showFeedback = true) => {
+    if (isRefreshingRef.current || isSavingRef.current) return;
+    isRefreshingRef.current = true;
+    setIsRefreshingAdapters(true);
+    try {
+      if (isTauriEnv()) {
+        await fetchInitialData({ forceOverwrite: false });
+      } else {
+        await new Promise(resolve => setTimeout(resolve, 250));
+        if (!isMountedRef.current) return;
+        const resorted = sortAdaptersAndEnforcePrimaryIp(
+          originalAdaptersRef.current.length > 0 ? originalAdaptersRef.current : adaptersRef.current
+        );
+        setOriginalAdapters(resorted);
+        setAdaptersState(prev => mergeRespectingDirtyEdits(resorted, prev, false));
+      }
+      if (isMountedRef.current && showFeedback) {
+        showToast(t('adaptersRefreshedToast'), 'success');
+      }
+    } catch (error) {
+      console.error('Failed to refresh adapters:', error);
+      if (isMountedRef.current && showFeedback) {
+        showToast(t('adaptersRefreshErrorToast'), 'error');
+      }
+    } finally {
+      isRefreshingRef.current = false;
+      if (isMountedRef.current) {
+        setIsRefreshingAdapters(false);
+      }
+    }
+  }, [fetchInitialData, mergeRespectingDirtyEdits, showToast, t]);
+
   const saveSystemInfo = useCallback(async () => {
     if (isSavingRef.current) return;
     isSavingRef.current = true;
@@ -1809,6 +2150,106 @@ try {
       console.error('Failed to restore adapter backup:', error);
       if (isMountedRef.current) {
         showToast(t('backupRestoreErrorToast'), 'error');
+      }
+    } finally {
+      isSavingRef.current = false;
+      if (isMountedRef.current) {
+        setIsSaving(false);
+      }
+    }
+  }, [systemInfo, fetchInitialData, appendBackup, language, t, showToast]);
+
+  const applyProfileToAdapter = useCallback(async (profileId: string, adapterId: string) => {
+    if (isSavingRef.current) return;
+    isSavingRef.current = true;
+    setIsSaving(true);
+    try {
+      const profile = profilesRef.current.find(p => p.id === profileId);
+      const liveAdapter = adaptersRef.current.find(a => a.id === adapterId);
+      const liveOriginal = originalAdaptersRef.current.find(a => a.id === adapterId);
+      if (!profile || !liveAdapter || liveAdapter.id === 'loading' || liveAdapter.id === 'error') {
+        showToast(t('profileApplyErrorToast'), 'error');
+        return;
+      }
+
+      const normalizedCfg = toProfileConfig(profile.config);
+      const errKey = validateIpProfileConfig(normalizedCfg);
+      if (errKey) {
+        showToast(t(errKey), 'error');
+        return;
+      }
+
+      const comments = getScriptComments(language);
+      const safeAdapterName = escapePsDoubleQuoted(liveAdapter.name);
+      let script = '';
+      if (!liveAdapter.isEnabled) {
+        script += `${comments.enableCmd}\nEnable-NetAdapter -Name "${safeAdapterName}" -Confirm:$false\nStart-Sleep -Seconds 2\n`;
+      }
+      script += buildAdapterIpNetshScript(normalizedCfg, safeAdapterName, comments);
+
+      if (liveOriginal && !areAdapterConfigsEqual(liveOriginal, normalizedCfg)) {
+        appendBackup(liveOriginal, 'auto');
+      }
+
+      const wrappedScript = buildNetshWrapperScript(comments.netHeader, script);
+
+      if (isTauriEnv()) {
+        const response = await executePowerShell(wrappedScript, !systemInfo.isAdmin);
+        if (!isMountedRef.current) return;
+
+        if (response.code !== 0) {
+          console.error('Profile Apply PowerShell Error:', response.code, response.stderr || response.stdout);
+          showToast(t('profileApplyErrorToast'), 'error');
+          return;
+        }
+
+        dirtyAdapterIdsRef.current.delete(liveAdapter.id);
+        showToast(
+          t('profileAppliedToast')
+            .replace('{profile}', profile.name)
+            .replace('{adapter}', liveAdapter.name),
+          'success'
+        );
+        await new Promise(resolve => setTimeout(resolve, 450));
+        if (isMountedRef.current) {
+          await fetchInitialData({ forceOverwrite: true });
+        }
+      } else {
+        console.log('Mock applyProfileToAdapter executed with script:', wrappedScript);
+        const applyTarget = (list: NetworkAdapter[]) =>
+          list.map(a =>
+            a.id === liveAdapter.id
+              ? {
+                  ...a,
+                  isEnabled: true,
+                  status: 'Connected' as const,
+                  isDhcp: normalizedCfg.isDhcp,
+                  ipAddress: normalizedCfg.ipAddress,
+                  subnetMask: normalizedCfg.subnetMask,
+                  gateway: normalizedCfg.gateway,
+                  primaryDns: normalizedCfg.primaryDns,
+                  secondaryDns: normalizedCfg.secondaryDns,
+                  additionalIps: (normalizedCfg.additionalIps || []).map(sec => ({ ...sec }))
+                }
+              : a
+          );
+        const nextAdapters = applyTarget(adaptersRef.current);
+        const nextOrig = applyTarget(originalAdaptersRef.current);
+        dirtyAdapterIdsRef.current.delete(liveAdapter.id);
+        setAdaptersState(nextAdapters);
+        setOriginalAdapters(nextOrig);
+        saveStartupSnapshot(systemInfo, nextOrig);
+        showToast(
+          t('profileAppliedMockToast')
+            .replace('{profile}', profile.name)
+            .replace('{adapter}', liveAdapter.name),
+          'success'
+        );
+      }
+    } catch (error) {
+      console.error('Failed to apply IP profile:', error);
+      if (isMountedRef.current) {
+        showToast(t('profileApplyErrorToast'), 'error');
       }
     } finally {
       isSavingRef.current = false;
@@ -2250,10 +2691,12 @@ try {
   return {
     isLoaded,
     isBackgroundSyncing,
+    isRefreshingAdapters,
     systemInfo,
     originalSystemInfo,
     adapters,
     backups,
+    profiles,
     isSaving,
     isFlushingDns,
     isRenewingDhcp,
@@ -2265,6 +2708,13 @@ try {
     createManualBackup,
     deleteBackup,
     clearBackups,
+    saveProfile,
+    createProfileFromAdapter,
+    deleteProfile,
+    exportProfilesJson,
+    importProfilesJson,
+    applyProfileToAdapter,
+    refreshAdapters,
     flushDnsCache,
     renewDhcpLease,
     toggleAdapterEnabled,

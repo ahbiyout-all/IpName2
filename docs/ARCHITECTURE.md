@@ -1,6 +1,6 @@
 # IpName2 시스템 아키텍처 (System Architecture)
 
-본 문서는 **AhBiYout IpName2 v1.17.2**의 프론트엔드, 데스크톱 런타임(Tauri v2), Win32 Native C++ 계층, 순수 창작 DLL(`ipname_core.dll`), 셀프 교체·자동 재실행 업데이터(`updater.rs`), Inno Setup 인스톨러, 포터블 배포 파이프라인, GitHub Releases 실시간 업데이트 및 핵심 파일 관리 파이프라인의 전체 소프트웨어 구조를 기술합니다.
+본 문서는 **AhBiYout IpName2 v1.18.0**의 프론트엔드, 데스크톱 런타임(Tauri v2), Win32 Native C++ 계층, 순수 창작 DLL(`ipname_core.dll`), 셀프 교체·자동 재실행 업데이터(`updater.rs`), Inno Setup 인스톨러, 포터블 배포 파이프라인, GitHub Releases 실시간 업데이트 및 핵심 파일 관리 파이프라인의 전체 소프트웨어 구조를 기술합니다.
 
 ---
 
@@ -54,7 +54,7 @@ IpName2는 **초경량 무설치(Portable)** 실행과 **초고속 오프라인 
 ## 2. 주요 모듈 및 파일 구조
 
 ### 2.1. 프론트엔드 계층 (`/src`)
-* `src/App.tsx`: 최상위 뷰 컨트롤러, 시스템 정보, **리얼 IP(공인 IP) 위젯**, **[물리 어댑터] / [가상 어댑터] / [전체]** 필터링 제어 및 수평 스크롤 어댑터 탭 관리, 안전 확인 모달(`ConfirmModal`) 연동.
+* `src/App.tsx`: 최상위 뷰 컨트롤러, 시스템 정보, **리얼 IP(공인 IP) 위젯**, **[물리 어댑터] / [가상 어댑터] / [전체]** 필터링·수동 어댑터 새로고침 제어 및 수평 스크롤 어댑터 탭 관리, 안전 확인 모달(`ConfirmModal`) 및 푸터 UI 배율(`--ui-zoom`) 연동.
 * `src/components/RealIpSection.tsx`: 리얼 IP(공인 WAN IP), ISP 통신사, 위치 정보 실시간 표시 위젯.
 * `src/hooks/useRealIp.ts`: `ipwho.is`·`api.ipify.org`·`ipapi.co` 병렬 비동기 조회, 엄격 IP 리터럴 검증(`isValidPublicIpLiteral`) 및 예외 보호 PowerShell 무정지 폴백 엔진.
 * `src/components/AdapterItem.tsx`: 네트워크 어댑터 상세 카드 컴포넌트, 랜카드 전원 제어, 어댑터별 IPv6(`ms_tcpip6`) 원클릭 토글 스위치, [IP 충돌 검사] 배지, DHCP/비활성 시에도 활성화된 MAC 복사 버튼(`pointer-events-auto`, 빈 값 비활성화) 및 스마트 IP 동기화 연동.
@@ -62,11 +62,11 @@ IpName2는 **초경량 무설치(Portable)** 실행과 **초고속 오프라인 
 * `src/components/UpdateModal.tsx`: GitHub Releases 실시간 업데이트 알림 모달 (버전 차이 비교, 직접 다운로드 및 외부 브라우저 런처).
 * `src/hooks/useGitHubUpdate.ts`: GitHub REST API 비동기 쿼리 및 Semantic Versioning 비교 엔진 (대소문자 무관 에셋 매칭, 온디맨드 `get_update_environment` 조회, `'cancelled'`/`'error'` 이벤트 처리, 404/재조회 시 상태 초기화 및 `installing`/`relaunching` 재트리거 방지 키 기록).
 * `src/components/SubnetMaskSelector.tsx`: `/24`, `/25`, `/26`, `/29`, `/16` 서브넷 마스크 프리셋 오버레이 셀렉터 (`suppressNextFocusOpenRef` 선택 후 재오픈 방지 가드 포함).
-* `src/components/ConfirmModal.tsx`: 네트워크 단절(비활성화, DHCP 임대 갱신) 및 설정 복원 등 파괴적/중요 작업 시 사용자 실수를 방지하는 안전 확인 모달 (백드롭 클릭 닫기 및 닫기 `aria-label` 지원).
-* `src/components/BackupRestoreModal.tsx`: 적용 직전 자동·수동 어댑터 설정 스냅샷(`localStorage` 최대 20건)을 조회·필터링(`전체 / 현재 어댑터`)·생성·삭제하고 원클릭으로 양방향 복원할 수 있는 지연 로딩(`React.lazy`) 모달.
+* `src/components/ConfirmModal.tsx`: 네트워크 단절(비활성화, DHCP 임대 갱신), 현장 IP 프로필 적용 및 설정 복원 등 파괴적/중요 작업 시 사용자 실수를 방지하는 안전 확인 모달 (백드롭 클릭 닫기 및 닫기 `aria-label` 지원).
+* `src/components/BackupRestoreModal.tsx`: **`[IP 프로필]` / `[자동 백업]`** 통합 탭을 제공하는 지연 로딩(`React.lazy`) 모달. 현장별 IP 프로필(`localStorage` 최대 50건) 생성·편집·검색·원클릭 적용·JSON 내보내기/불러오기 및 자동/수동 스냅샷(`localStorage` 최대 20건) 필터링·복원·프로필 승격(`BookmarkPlus`)을 지원.
 * `src/components/QuickDnsSettings.tsx`: KT, SKB, LGU+, Google DNS 원클릭 프리셋 주입 컨트롤 (650×920 단일 화면 유지를 위한 슬림 레이아웃).
-* `src/contexts/LanguageContext.tsx` & `src/i18n/translations.ts`: `navigator.language` 기반 4개 국어(`ko`/`en`/`ja`/`zh`) 자동 감지, `<html lang>` 실시간 동기화, 4종 언어 완전 대칭 딕셔너리(각 295키) 제공.
-* `src/hooks/useSystemConfig.ts`: 통합 시스템 상태 머신 (어댑터 목록, IP/DNS, 공통 `buildAdapterIpNetshScript`/`buildNetshWrapperScript` 및 `Invoke-NetStep` 종료 코드 검증, `flushDnsCache`, `renewDhcpLease`, 자동·수동 백업/복원 엔진, 작업 그룹 단독 저장 `isNameModified` 가드, IPv6 바인딩 제어 `toggleAdapterIpv6`, 선택 언어 기반 PowerShell 명령별 동적 주석 생성).
+* `src/contexts/LanguageContext.tsx` & `src/i18n/translations.ts`: `navigator.language` 기반 4개 국어(`ko`/`en`/`ja`/`zh`) 자동 감지, `<html lang>` 실시간 동기화, 4종 언어 완전 대칭 딕셔너리(각 344키) 제공.
+* `src/hooks/useSystemConfig.ts`: 통합 시스템 상태 머신 (어댑터 목록, IP/DNS, 공통 `buildAdapterIpNetshScript`/`buildNetshWrapperScript` 및 `Invoke-NetStep` 종료 코드 검증, `flushDnsCache`, `renewDhcpLease`, `refreshAdapters`, 현장 IP 프로필 CRUD·JSON 내보내기/불러오기·`applyProfileToAdapter`, 자동·수동 백업/복원 엔진, 작업 그룹 단독 저장 `isNameModified` 가드, IPv6 바인딩 제어 `toggleAdapterIpv6`, 선택 언어 기반 PowerShell 명령별 동적 주석 생성).
 
 ### 2.2. 백엔드 및 Native 계층 (`/src-tauri`)
 * `src-tauri/src/lib.rs`: Tauri IPC 커맨드 라우팅 (`open_network_connections`, `get_system_info`, `get_adapters`, `ping_ipv4`, `calculate_subnet`, `check_ip_conflict`, `check_tcp_port`, `classify_ip`, `updater::*`).

@@ -3,7 +3,7 @@
   "description": "IpName2",
   "author": "AhBiYout",
   "private": true,
-  "version": "1.17.2",
+  "version": "1.18.0",
   "type": "module",
   "scripts": {
     "dev": "vite",

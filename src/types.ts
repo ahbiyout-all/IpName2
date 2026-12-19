@@ -32,6 +32,26 @@ export interface AdapterBackupEntry {
   config: NetworkAdapter;
 }
 
+export interface IpProfileConfig {
+  isDhcp: boolean;
+  ipAddress: string;
+  subnetMask: string;
+  gateway: string;
+  primaryDns: string;
+  secondaryDns: string;
+  additionalIps?: SecondaryIp[];
+}
+
+export interface IpProfileEntry {
+  id: string;
+  name: string;
+  note?: string;
+  createdAt: number;
+  updatedAt: number;
+  preferredAdapterName?: string;
+  config: IpProfileConfig;
+}
+
 export interface SystemInfo {
   computerName: string;
   workgroup: string;

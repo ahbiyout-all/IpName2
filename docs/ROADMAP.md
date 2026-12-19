@@ -539,3 +539,16 @@ This document tracks high-priority features, reliability fixes, and architecture
   3. Add bottom-left compact zoom slider controls to `src/components/Footer.tsx` and 5 symmetric translation keys across `ko/en/ja/zh` (300 total per language).
   4. Bump PATCH version to `1.17.2` across all 10 lockstep targets, build scripts, 4-language READMEs, and `/docs/*`.
 - **Validation**: 4-language (`ko/en/ja/zh`) 300-key translation parity verified; Triple Lockstep version `1.17.2` synchronized across all 10 targets; 6-stage `verify-core-files.cjs` (53 core files), `compile_applet`, and `lint_applet` verified.
+
+#### [ROADMAP-049] Site-Specific IP Profiles, JSON Export/Import & Manual Adapter Refresh (v1.18.0)
+- **Priority**: P1
+- **Status**: VERIFIED
+- **Target Files**: `src/types.ts`, `src/hooks/useSystemConfig.ts`, `src/components/BackupRestoreModal.tsx`, `src/App.tsx`, `src/i18n/translations.ts`, `docs/*`, `README*.md`
+- **Description**: Add site-specific IP profile persistence (`ipname2_ip_profiles_v1`), one-click profile apply (with auto-backup and confirmation modal), JSON export/import (`ipname2-ip-profiles`), snapshot-to-profile promotion, and manual adapter refresh in the adapter header while unifying profiles and backups as tabs inside `BackupRestoreModal.tsx`.
+- **Acceptance Criteria**:
+  1. Define `IpProfileConfig` and `IpProfileEntry` in `src/types.ts` and implement strict IPv4/contiguous subnet validation, `saveProfile`, `deleteProfile`, `exportProfilesJson`, `importProfilesJson`, `applyProfileToAdapter`, and `refreshAdapters` in `src/hooks/useSystemConfig.ts`.
+  2. Convert `BackupRestoreModal.tsx` into a tabbed interface (`IP Profiles` + `Auto Backups`) supporting create/edit/search/apply/JSON export-import and promoting backup snapshots into profiles without breaking the `650×920` viewport.
+  3. Wire manual adapter refresh button, utility deck `Profiles/Backup` button, and `apply-profile` `ConfirmModal` in `src/App.tsx`, adding 44 symmetric translation keys across `ko/en/ja/zh` (344 total per language).
+  4. Bump MINOR version to `1.18.0` across all 10 lockstep targets, build scripts, 4-language READMEs, and `/docs/*`.
+- **Validation**: 4-language (`ko/en/ja/zh`) 344-key translation parity verified; Triple Lockstep version `1.18.0` synchronized across all 10 targets; 6-stage `verify-core-files.cjs` (53 core files), `compile_applet`, and `lint_applet` verified.
+

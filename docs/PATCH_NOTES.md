@@ -2,6 +2,17 @@
 
 본 문서는 **AhBiYout IpName2**의 버전별 업데이트 및 버그 수정 내역을 기록합니다.
 
+## [v1.17.1] - 2026-12-18
+
+### 1. 단일 화면 세로 간격 최적화 (하단 푸터까지 한 화면 표시 개선)
+* **전 구간 세로 패딩·여백 미세 압축 (`src/App.tsx`, `src/components/{Header,SystemSection,RealIpSection,AdapterItem,QuickDnsSettings,Footer}.tsx`)**:
+  - 루트 컨테이너(`py-2.5` ➔ `py-1.5`), 메인 섹션 간격(`gap-2` ➔ `gap-1.5`), `Header`·`Footer` 여백과 `SystemSection`·`RealIpSection`·`AdapterItem`·`QuickDnsSettings` 카드 내부 패딩 및 아이콘 크기(`w-8` ➔ `w-7`, `w-6` ➔ `w-5`)를 균형 있게 압축해 약 95~105px의 세로 공간을 확보했습니다.
+  - 3×2 유틸리티 덱 버튼(`py-2` ➔ `py-1.5`)과 어댑터 탭 바(`py-1.5` ➔ `py-1`) 높이를 슬림화해 `650×920` 기본 창에서 스크롤 없이 하단 푸터까지 한 화면에 깔끔하게 표시되도록 개선했습니다.
+* **버전 삼중 동기화 (`v1.17.1`) 및 문서 갱신**:
+  - Semantic Versioning **PATCH** 승급(`1.17.0` ➔ `1.17.1`)을 적용해 10지점 버전 락스텝, 빌드 스크립트, 다국어 README 4종, `ROADMAP-047` 및 `/docs/` 기술 문서 전체를 동기화했습니다.
+
+---
+
 ## [v1.17.0] - 2026-12-18
 
 ### 1. 네트워크 유틸리티(DNS 플러시·DHCP 갱신) 및 어댑터 설정 자동 백업·복원 모달 탑재

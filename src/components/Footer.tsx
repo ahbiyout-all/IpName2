@@ -181,8 +181,8 @@ export const Footer: React.FC<FooterProps> = ({ onCheckUpdate }) => {
 
   return (
     <>
-      <footer className="mt-1.5 pt-2 border-t border-border flex flex-wrap justify-between items-center gap-x-2.5 gap-y-1 text-muted-foreground text-[10px] tracking-wide font-medium shrink-0">
-        <div className="flex flex-wrap items-center gap-x-2.5 gap-y-1">
+      <footer className="mt-1 pt-1.5 border-t border-border flex flex-wrap justify-between items-center gap-x-2 gap-y-0.5 text-muted-foreground text-[10px] tracking-wide font-medium shrink-0">
+        <div className="flex flex-wrap items-center gap-x-2 gap-y-0.5">
           <button 
             type="button"
             onClick={() => setIsAboutOpen(true)}

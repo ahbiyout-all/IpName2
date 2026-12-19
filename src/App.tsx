@@ -336,7 +336,7 @@ const AppContent: React.FC = () => {
   }
 
   return (
-    <div className="h-screen w-full px-3 py-2.5 max-w-[624px] mx-auto flex flex-col overflow-hidden selection:bg-primary/20">
+    <div className="h-screen w-full px-3 py-1.5 max-w-[624px] mx-auto flex flex-col overflow-hidden selection:bg-primary/20">
       <Header 
         isAdmin={systemInfo.isAdmin} 
         onReboot={() => setConfirmAction({ type: 'reboot' })} 
@@ -345,7 +345,7 @@ const AppContent: React.FC = () => {
       />
 
       {pendingComputerName && (
-        <div className="bg-red-100 dark:bg-red-950/50 border border-red-300 dark:border-red-900/60 text-red-800 dark:text-red-200 px-3 py-2 rounded-lg text-xs flex items-center gap-2 mb-2 shrink-0 shadow-sm animate-in slide-in-from-top-2">
+        <div className="bg-red-100 dark:bg-red-950/50 border border-red-300 dark:border-red-900/60 text-red-800 dark:text-red-200 px-3 py-1.5 rounded-lg text-xs flex items-center gap-2 mb-1.5 shrink-0 shadow-sm animate-in slide-in-from-top-2">
           <ShieldAlert size={14} className="shrink-0 text-red-600 dark:text-red-400" />
           <span>
             {t('pendingComputerNameNotice')} <strong className="text-red-600 dark:text-red-400 text-[13px] ml-1">{pendingComputerName}</strong>
@@ -353,7 +353,7 @@ const AppContent: React.FC = () => {
         </div>
       )}
 
-      <main className="flex flex-col gap-2 flex-1 overflow-y-auto overflow-x-hidden pb-0.5 pr-1 custom-scrollbar">
+      <main className="flex flex-col gap-1.5 flex-1 overflow-y-auto overflow-x-hidden pb-0.5 pr-1 custom-scrollbar">
         <SystemSection 
           info={systemInfo} 
           originalInfo={originalSystemInfo}
@@ -364,7 +364,7 @@ const AppContent: React.FC = () => {
 
         <RealIpSection />
 
-        <section className="flex flex-col gap-2">
+        <section className="flex flex-col gap-1.5">
           <div className="flex items-center justify-between px-1">
             <div className="flex items-center gap-1.5">
               <h2 className="text-sm font-bold flex items-center gap-1.5 whitespace-nowrap">
@@ -434,7 +434,7 @@ const AppContent: React.FC = () => {
 
           {/* Clean Horizontal Scrolling Tab Bar */}
           {displayAdapters.length > 0 && (
-            <div className="flex items-center gap-1.5 overflow-x-auto pb-1 pt-0.5 px-0.5 no-scrollbar scroll-smooth">
+            <div className="flex items-center gap-1.5 overflow-x-auto pb-0.5 pt-0 px-0.5 no-scrollbar scroll-smooth">
               {displayAdapters.map(adapter => {
                 const isSelected = adapter.id === selectedAdapterId;
                 const isVirtual = adapter.type === 'Virtual' || adapter.isVirtual === true || isVirtualAdapter(adapter.name, adapter.type, adapter.description, adapter.isVirtual, adapter.macAddress);
@@ -443,7 +443,7 @@ const AppContent: React.FC = () => {
                     type="button"
                     key={adapter.id}
                     onClick={() => setSelectedAdapterId(adapter.id)}
-                    className={`flex items-center gap-1.5 px-2.5 py-1.5 text-[11px] font-bold rounded-lg border transition-all duration-200 active:scale-95 cursor-pointer select-none shrink-0 ${
+                    className={`flex items-center gap-1.5 px-2.5 py-1 text-[11px] font-bold rounded-lg border transition-all duration-200 active:scale-95 cursor-pointer select-none shrink-0 ${
                       isSelected
                         ? 'bg-primary text-primary-foreground border-primary shadow-sm ring-1 ring-primary/40'
                         : 'bg-[var(--card)] text-foreground border-[var(--border)] hover:bg-[var(--card-hover)]'
@@ -515,7 +515,7 @@ const AppContent: React.FC = () => {
           <button 
             type="button"
             onClick={handleOpenCmd}
-            className="card py-2 px-2 flex items-center justify-center gap-1.5 hover:bg-[var(--card-hover)] transition-colors border border-[var(--border)] cursor-pointer active:scale-[0.98] whitespace-nowrap"
+            className="card py-1.5 px-2 flex items-center justify-center gap-1.5 hover:bg-[var(--card-hover)] transition-colors border border-[var(--border)] cursor-pointer active:scale-[0.98] whitespace-nowrap"
           >
             <Terminal size={14} className="text-primary shrink-0" />
             <span className="text-[11px] font-bold truncate">{t('openCmd')}</span>
@@ -523,7 +523,7 @@ const AppContent: React.FC = () => {
           <button 
             type="button"
             onClick={handleOpenNetworkConnections}
-            className="card py-2 px-2 flex items-center justify-center gap-1.5 hover:bg-[var(--card-hover)] transition-colors border border-[var(--border)] cursor-pointer active:scale-[0.98] whitespace-nowrap"
+            className="card py-1.5 px-2 flex items-center justify-center gap-1.5 hover:bg-[var(--card-hover)] transition-colors border border-[var(--border)] cursor-pointer active:scale-[0.98] whitespace-nowrap"
             title={t('openNetworkConnectionsTooltip')}
           >
             <SlidersHorizontal size={14} className="text-primary shrink-0" />
@@ -533,7 +533,7 @@ const AppContent: React.FC = () => {
             type="button"
             onClick={handlePingDns}
             disabled={!selectedAdapter?.primaryDns || isPinging}
-            className="card py-2 px-2 flex items-center justify-center gap-1.5 hover:bg-[var(--card-hover)] transition-colors border border-[var(--border)] disabled:opacity-50 disabled:cursor-not-allowed cursor-pointer active:scale-[0.98] select-none whitespace-nowrap"
+            className="card py-1.5 px-2 flex items-center justify-center gap-1.5 hover:bg-[var(--card-hover)] transition-colors border border-[var(--border)] disabled:opacity-50 disabled:cursor-not-allowed cursor-pointer active:scale-[0.98] select-none whitespace-nowrap"
             title={!selectedAdapter?.primaryDns ? t('noPrimaryDns') : t('pingToolTip')}
           >
             {isPinging ? (
@@ -551,7 +551,7 @@ const AppContent: React.FC = () => {
             type="button"
             onClick={flushDnsCache}
             disabled={isFlushingDns}
-            className="card py-2 px-2 flex items-center justify-center gap-1.5 hover:bg-[var(--card-hover)] transition-colors border border-[var(--border)] disabled:opacity-50 disabled:cursor-not-allowed cursor-pointer active:scale-[0.98] whitespace-nowrap"
+            className="card py-1.5 px-2 flex items-center justify-center gap-1.5 hover:bg-[var(--card-hover)] transition-colors border border-[var(--border)] disabled:opacity-50 disabled:cursor-not-allowed cursor-pointer active:scale-[0.98] whitespace-nowrap"
             title={t('flushDnsTooltip')}
           >
             <Eraser size={14} className={`text-primary shrink-0 ${isFlushingDns ? 'animate-pulse' : ''}`} />
@@ -576,7 +576,7 @@ const AppContent: React.FC = () => {
               });
             }}
             disabled={isSaving || isRenewingDhcp}
-            className="card py-2 px-2 flex items-center justify-center gap-1.5 hover:bg-[var(--card-hover)] transition-colors border border-[var(--border)] disabled:opacity-50 disabled:cursor-not-allowed cursor-pointer active:scale-[0.98] whitespace-nowrap"
+            className="card py-1.5 px-2 flex items-center justify-center gap-1.5 hover:bg-[var(--card-hover)] transition-colors border border-[var(--border)] disabled:opacity-50 disabled:cursor-not-allowed cursor-pointer active:scale-[0.98] whitespace-nowrap"
             title={t('dhcpRenewTooltip')}
           >
             <RefreshCw size={14} className={`text-primary shrink-0 ${isRenewingDhcp ? 'animate-spin' : ''}`} />
@@ -587,7 +587,7 @@ const AppContent: React.FC = () => {
           <button 
             type="button"
             onClick={() => setIsBackupModalOpen(true)}
-            className="card py-2 px-2 flex items-center justify-center gap-1.5 hover:bg-[var(--card-hover)] transition-colors border border-[var(--border)] cursor-pointer active:scale-[0.98] whitespace-nowrap"
+            className="card py-1.5 px-2 flex items-center justify-center gap-1.5 hover:bg-[var(--card-hover)] transition-colors border border-[var(--border)] cursor-pointer active:scale-[0.98] whitespace-nowrap"
             title={t('backupModalTitle')}
           >
             <History size={14} className="text-primary shrink-0" />

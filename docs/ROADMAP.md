@@ -516,3 +516,14 @@ This document tracks high-priority features, reliability fixes, and architecture
   4. Compact `QuickDnsSettings.tsx` and arrange the bottom bar into a 3×2 utility deck with backup count badge preserving the 650×920 viewport.
   5. Add 37 symmetric translation keys across `ko/en/ja/zh` (295 total per language) and bump MINOR version to `1.17.0` across all 10 lockstep targets, build scripts, 4-language READMEs, and `/docs/*`.
 - **Validation**: 4-language (`ko/en/ja/zh`) 295-key translation parity verified; Triple Lockstep version `1.17.0` synchronized across all 10 targets; 6-stage `verify-core-files.cjs` (53 core files), `compile_applet`, and `lint_applet` verified.
+
+#### [ROADMAP-047] Single-Screen Vertical Spacing Optimization for Full-Height Visibility (v1.17.1)
+- **Priority**: P2
+- **Status**: VERIFIED
+- **Target Files**: `src/App.tsx`, `src/components/{Header,SystemSection,RealIpSection,AdapterItem,QuickDnsSettings,Footer}.tsx`, `docs/*`, `README*.md`
+- **Description**: Compact vertical margins, paddings, gaps, and icon boxes across all main viewport sections (~95-105px reclaimed) so the entire application including the 3×2 utility deck and footer displays cleanly within a single screen without scrolling.
+- **Acceptance Criteria**:
+  1. Tighten outer layout, `<main>`, adapter tab bar, and 3×2 utility deck vertical spacing in `App.tsx`.
+  2. Proportionally tighten `Header`, `SystemSection`, `RealIpSection`, `AdapterItem`, `QuickDnsSettings`, and `Footer` while keeping readability and controls intact.
+  3. Bump PATCH version to `1.17.1` across all 10 lockstep targets, build scripts, 4-language READMEs, and `/docs/*`.
+- **Validation**: Triple Lockstep version `1.17.1` synchronized across all 10 targets; 6-stage `verify-core-files.cjs` (53 core files), `compile_applet`, and `lint_applet` verified.

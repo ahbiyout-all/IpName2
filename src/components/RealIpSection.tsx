@@ -13,9 +13,9 @@ export const RealIpSection = memo(() => {
   // Error state when no IP is found
   if (realIp.status === 'error' && !realIp.ip) {
     return (
-      <div className="card px-3 py-1.5 flex items-center justify-between gap-2 border border-red-200 dark:border-red-900/40 bg-red-50/50 dark:bg-red-950/20">
+      <div className="card px-3 py-1 flex items-center justify-between gap-2 border border-red-200 dark:border-red-900/40 bg-red-50/50 dark:bg-red-950/20">
         <div className="flex items-center gap-2 min-w-0">
-          <div className="w-6 h-6 rounded bg-red-100 dark:bg-red-900/40 flex items-center justify-center text-red-600 dark:text-red-400 shrink-0">
+          <div className="w-5 h-5 rounded bg-red-100 dark:bg-red-900/40 flex items-center justify-center text-red-600 dark:text-red-400 shrink-0">
             <AlertCircle size={13} />
           </div>
           <div className="flex items-center gap-1.5 min-w-0">
@@ -39,12 +39,12 @@ export const RealIpSection = memo(() => {
 
   // Ultra-compact single-row Real IP bar (fits within 600px width and ~36px height)
   return (
-    <div className="card px-2.5 py-1.5 border border-[var(--border)] transition-all duration-200">
-      <div className="flex flex-wrap items-center justify-between gap-x-2 gap-y-1">
+    <div className="card px-2.5 py-1 border border-[var(--border)] transition-all duration-200">
+      <div className="flex flex-wrap items-center justify-between gap-x-2 gap-y-0.5">
         {/* Left Part: Globe, Label, IP, Copy */}
         <div className="flex items-center gap-1.5 min-w-0 flex-wrap">
           <div
-            className="w-6 h-6 rounded bg-primary/10 flex items-center justify-center text-primary shrink-0 relative"
+            className="w-5 h-5 rounded bg-primary/10 flex items-center justify-center text-primary shrink-0 relative"
             title={t('privateVsPublicTip')}
           >
             <Globe size={13} />

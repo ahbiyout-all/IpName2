@@ -42,14 +42,14 @@ export const Header: React.FC<HeaderProps> = ({ isAdmin, onReboot, onCheckUpdate
   };
 
   return (
-    <header className="mb-2 flex justify-between items-center shrink-0 gap-2">
+    <header className="mb-1.5 flex justify-between items-center shrink-0 gap-2">
       <div className="min-w-0 pr-1">
         <div className={`flex items-center gap-1.5 font-bold text-[9px] uppercase tracking-wider mb-0.5 ${isAdmin ? 'text-primary' : 'text-text-muted'}`}>
           <Shield size={12} />
           <span>{isAdmin ? t('adminMode') : t('standardMode')}</span>
         </div>
         <h1 className="text-lg font-bold tracking-tight leading-none">{t('appTitle')}</h1>
-        <p className="text-[10px] text-text-muted mt-1 truncate">{t('appDesc')}</p>
+        <p className="text-[10px] text-text-muted mt-0.5 truncate leading-tight">{t('appDesc')}</p>
       </div>
       
       <div className="flex items-center gap-1.5 shrink-0">

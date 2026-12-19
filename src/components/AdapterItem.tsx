@@ -466,10 +466,10 @@ export const AdapterItem = memo(({ adapter, isSaving, onUpdate, onSave, onReques
   const ipv6Enabled = adapter.ipv6Enabled !== false;
 
   return (
-    <div className="card p-3">
-      <div className="flex items-center justify-between gap-2 mb-2">
+    <div className="card p-2.5">
+      <div className="flex items-center justify-between gap-2 mb-1.5">
         <div className="flex items-center gap-2 min-w-0 flex-1">
-          <div className={`w-8 h-8 rounded-lg flex items-center justify-center shrink-0 ${
+          <div className={`w-7 h-7 rounded-lg flex items-center justify-center shrink-0 ${
             adapter.status === 'Connected'
               ? isVirtual
                 ? 'bg-amber-100 text-amber-600 dark:bg-amber-950/50 dark:text-amber-400'
@@ -579,7 +579,7 @@ export const AdapterItem = memo(({ adapter, isSaving, onUpdate, onSave, onReques
       </div>
 
       {/* One-Click Adapter IPv6 (ms_tcpip6) Toggle Strip */}
-      <div className="flex items-center justify-between gap-2 py-1.5 mb-2 border-y border-[var(--border)]">
+      <div className="flex items-center justify-between gap-2 py-1 mb-1.5 border-y border-[var(--border)]">
         <div className="flex items-center gap-1.5 min-w-0">
           <Globe size={12} className={ipv6Enabled ? 'text-primary shrink-0' : 'text-text-muted shrink-0'} />
           <span className="text-[10px] font-bold text-foreground whitespace-nowrap truncate">
@@ -623,7 +623,7 @@ export const AdapterItem = memo(({ adapter, isSaving, onUpdate, onSave, onReques
       </div>
 
       {!adapter.isEnabled && (
-        <div className="bg-red-50/90 dark:bg-red-950/30 border border-red-200 dark:border-red-900/50 rounded-lg p-2.5 my-2 flex items-center justify-between animate-in fade-in duration-200">
+        <div className="bg-red-50/90 dark:bg-red-950/30 border border-red-200 dark:border-red-900/50 rounded-lg p-2 my-1.5 flex items-center justify-between animate-in fade-in duration-200">
           <div className="flex items-center gap-2">
             <div className="w-6 h-6 rounded-full bg-red-100 dark:bg-red-900/50 flex items-center justify-center shrink-0 text-red-600 dark:text-red-400">
               <PowerOff size={13} />
@@ -646,7 +646,7 @@ export const AdapterItem = memo(({ adapter, isSaving, onUpdate, onSave, onReques
       )}
 
       {!adapter.isDhcp && adapter.isEnabled && (
-        <div className="flex items-center justify-between mb-2 pt-1.5 border-t border-[var(--border)]">
+        <div className="flex items-center justify-between mb-1.5 pt-0.5">
           <div className="flex items-center gap-1.5">
             <span className="text-[10px] font-bold text-foreground flex items-center gap-1">
               {t('manualIpSettings')}
@@ -676,7 +676,7 @@ export const AdapterItem = memo(({ adapter, isSaving, onUpdate, onSave, onReques
         </div>
       )}
 
-      <div className="grid grid-cols-3 gap-2">
+      <div className="grid grid-cols-3 gap-1.5">
         <div className={`transition-all duration-300 ${adapter.isDhcp || !adapter.isEnabled ? 'opacity-40 grayscale pointer-events-none' : 'opacity-100'}`}>
           <div className="flex items-center justify-between mb-0.5">
             <label className="text-[9px] font-bold text-text-muted uppercase block">{t('ipAddress')} ({t('primaryIp')})</label>
@@ -789,8 +789,8 @@ export const AdapterItem = memo(({ adapter, isSaving, onUpdate, onSave, onReques
 
       {/* Secondary / Multiple IP Addresses Section */}
       {!adapter.isDhcp && (adapter.isEnabled || (adapter.additionalIps && adapter.additionalIps.length > 0)) && (
-        <div className={`mt-2.5 pt-2 border-t border-[var(--border)] ${!adapter.isEnabled ? 'opacity-75 pointer-events-none' : ''}`}>
-          <div className="flex items-center justify-between mb-1.5">
+        <div className={`mt-1.5 pt-1.5 border-t border-[var(--border)] ${!adapter.isEnabled ? 'opacity-75 pointer-events-none' : ''}`}>
+          <div className="flex items-center justify-between mb-1">
             <div className="flex items-center gap-1.5">
               <span className="text-[10px] font-bold text-foreground flex items-center gap-1">
                 <PlusCircle size={11} className="text-primary" />
@@ -817,7 +817,7 @@ export const AdapterItem = memo(({ adapter, isSaving, onUpdate, onSave, onReques
           </div>
 
           {adapter.additionalIps && adapter.additionalIps.length > 0 && (
-            <div className="space-y-1.5 mt-1">
+            <div className="space-y-1 mt-0.5">
               {adapter.additionalIps.map((sec, idx) => {
                 const rowKey = secRowKeysRef.current[idx] ?? idx;
                 const secConflict = secConflictStates[rowKey];

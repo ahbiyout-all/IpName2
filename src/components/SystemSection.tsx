@@ -19,12 +19,12 @@ export const SystemSection = memo(({ info, originalInfo, isSaving, onUpdate, onS
   const isWorkgroupChanged = originalInfo && info.workgroup.trim() !== originalInfo.workgroup.trim();
   
   return (
-    <div className="grid grid-cols-2 gap-2">
-      <div className="card p-3 flex flex-col">
-        <div className="flex items-center justify-between mb-3">
-          <div className="flex items-center gap-2">
-            <div className="w-8 h-8 rounded-lg bg-primary/10 flex items-center justify-center text-primary shrink-0">
-              <Monitor size={16} />
+    <div className="grid grid-cols-2 gap-1.5">
+      <div className="card p-2.5 flex flex-col">
+        <div className="flex items-center justify-between mb-1.5">
+          <div className="flex items-center gap-1.5">
+            <div className="w-7 h-7 rounded-lg bg-primary/10 flex items-center justify-center text-primary shrink-0">
+              <Monitor size={15} />
             </div>
             <h3 className="font-bold text-sm">{t('systemInfo')}</h3>
           </div>
@@ -39,7 +39,7 @@ export const SystemSection = memo(({ info, originalInfo, isSaving, onUpdate, onS
           </button>
         </div>
 
-        <div className="space-y-2 flex-1">
+        <div className="space-y-1.5 flex-1">
           <div>
             <label className="text-[9px] font-bold text-text-muted uppercase mb-0.5 flex items-center gap-1">
               <span>{t('computerName')}</span>
@@ -84,15 +84,15 @@ export const SystemSection = memo(({ info, originalInfo, isSaving, onUpdate, onS
         </div>
       </div>
 
-      <div className="p-3 bg-primary text-white rounded-[24px] overflow-hidden relative transition-all duration-300" style={{ boxShadow: '0 2px 12px var(--shadow-color)' }}>
+      <div className="p-2.5 bg-primary text-white rounded-[24px] overflow-hidden relative transition-all duration-300" style={{ boxShadow: '0 2px 12px var(--shadow-color)' }}>
         <div className="absolute -right-8 -top-8 w-24 h-24 bg-white/10 rounded-full blur-2xl" />
-        <div className="flex items-center gap-2 mb-3 relative z-10">
-          <div className="w-8 h-8 rounded-lg bg-white/20 flex items-center justify-center text-white shrink-0">
-            <HardDrive size={16} />
+        <div className="flex items-center gap-1.5 mb-1.5 relative z-10">
+          <div className="w-7 h-7 rounded-lg bg-white/20 flex items-center justify-center text-white shrink-0">
+            <HardDrive size={15} />
           </div>
           <h3 className="font-bold text-sm">{t('osInfo')}</h3>
         </div>
-        <div className="space-y-1.5 relative z-10 text-xs">
+        <div className="space-y-1 relative z-10 text-xs">
           <div className="flex justify-between items-center py-0.5 border-b border-white/10">
             <span className="text-[10px] text-white/70">{t('edition')}</span>
             <span className="font-semibold text-[10px]">{info.osVersion}</span>

@@ -70,7 +70,7 @@ class ErrorBoundary extends React.Component<ErrorBoundaryProps, ErrorBoundarySta
 }
 
 const AppContent: React.FC = () => {
-  const { t } = useLanguage();
+  const { language, t } = useLanguage();
   const {
     isLoaded,
     isBackgroundSyncing,
@@ -140,6 +140,7 @@ const AppContent: React.FC = () => {
   const pingRequestIdRef = useRef(0);
   const mockPingTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
   const isMountedRef = useRef(true);
+  const autoVirtualFilterAppliedRef = useRef(false);
 
   useEffect(() => {
     isMountedRef.current = true;
@@ -197,6 +198,15 @@ const AppContent: React.FC = () => {
   const virtualAdapters = useMemo(() => {
     return validAdapters.filter(a => a.type === 'Virtual' || a.isVirtual === true || isVirtualAdapter(a.name, a.type, a.description, a.isVirtual, a.macAddress));
   }, [validAdapters]);
+
+  // If a PC has zero physical adapters and at least one virtual adapter on initial load, switch to 'virtual' once
+  useEffect(() => {
+    if (!isLoaded || autoVirtualFilterAppliedRef.current || validAdapters.length === 0) return;
+    autoVirtualFilterAppliedRef.current = true;
+    if (adapterFilter === 'physical' && physicalAdapters.length === 0 && virtualAdapters.length > 0) {
+      setAdapterFilter('virtual');
+    }
+  }, [isLoaded, validAdapters.length, physicalAdapters.length, virtualAdapters.length, adapterFilter]);
 
   // Determine displayed adapters based strictly on the user-selected filter (NO fallback to mixed adapters)
   const displayAdapters = useMemo(() => {
@@ -483,11 +493,16 @@ const AppContent: React.FC = () => {
               {displayAdapters.map(adapter => {
                 const isSelected = adapter.id === selectedAdapterId;
                 const isVirtual = adapter.type === 'Virtual' || adapter.isVirtual === true || isVirtualAdapter(adapter.name, adapter.type, adapter.description, adapter.isVirtual, adapter.macAddress);
+                const deviceDesc = (adapter.description || '').trim();
+                const adapterTooltip = deviceDesc && deviceDesc !== adapter.name
+                  ? `${adapter.name}\n${t('adapterDeviceNameLabel')}: ${deviceDesc}`
+                  : adapter.name;
                 return (
                   <button
                     type="button"
                     key={adapter.id}
                     onClick={() => setSelectedAdapterId(adapter.id)}
+                    title={adapterTooltip}
                     className={`flex items-center gap-1.5 px-2.5 py-1 text-[11px] font-bold rounded-lg border transition-all duration-200 active:scale-95 cursor-pointer select-none shrink-0 ${
                       isSelected
                         ? 'bg-primary text-primary-foreground border-primary shadow-sm ring-1 ring-primary/40'
@@ -501,7 +516,7 @@ const AppContent: React.FC = () => {
                     ) : (
                       <Network size={12} className={isSelected ? 'text-primary-foreground' : 'text-emerald-500'} />
                     )}
-                    <span className="truncate max-w-[100px]" title={adapter.name}>{adapter.name}</span>
+                    <span className="truncate max-w-[100px]">{adapter.name}</span>
                     <span className={`text-[8px] px-1 py-0.5 rounded font-extrabold shrink-0 ${
                       isSelected
                         ? 'bg-white/20 text-white'
@@ -577,9 +592,9 @@ const AppContent: React.FC = () => {
           <button 
             type="button"
             onClick={handlePingDns}
-            disabled={!selectedAdapter?.primaryDns || isPinging}
+            disabled={!selectedAdapter?.primaryDns?.trim() || isPinging}
             className="card py-1.5 px-2 flex items-center justify-center gap-1.5 hover:bg-[var(--card-hover)] transition-colors border border-[var(--border)] disabled:opacity-50 disabled:cursor-not-allowed cursor-pointer active:scale-[0.98] select-none whitespace-nowrap"
-            title={!selectedAdapter?.primaryDns ? t('noPrimaryDns') : t('pingToolTip')}
+            title={!selectedAdapter?.primaryDns?.trim() ? t('noPrimaryDns') : t('pingToolTip')}
           >
             {isPinging ? (
               <Activity size={14} className="text-primary animate-spin shrink-0" />
@@ -607,8 +622,15 @@ const AppContent: React.FC = () => {
           <button 
             type="button"
             onClick={() => {
-              const targetSingle = Boolean(selectedAdapter && selectedAdapter.isEnabled && selectedAdapter.isDhcp);
-              const hasAnyEnabledDhcp = validAdapters.some(a => a.isEnabled && a.isDhcp);
+              const targetSingle = Boolean(
+                selectedAdapter &&
+                selectedAdapter.isEnabled &&
+                selectedAdapter.isDhcp &&
+                selectedAdapter.status === 'Connected'
+              );
+              const hasAnyEnabledDhcp = validAdapters.some(
+                a => a.isEnabled && a.isDhcp && a.status === 'Connected'
+              );
               if (!targetSingle && !hasAnyEnabledDhcp) {
                 showToast(t('dhcpRenewNoAdapterToast'), 'info');
                 return;
@@ -698,7 +720,12 @@ const AppContent: React.FC = () => {
               confirmAction?.type === 'restore-backup' ? (
                 t('confirmRestoreBackupDesc')
                   .replace('{name}', confirmAction.backup.adapterName)
-                  .replace('{time}', new Date(confirmAction.backup.timestamp).toLocaleString())
+                  .replace(
+                    '{time}',
+                    new Date(confirmAction.backup.timestamp).toLocaleString(
+                      language === 'ko' ? 'ko-KR' : language === 'ja' ? 'ja-JP' : language === 'zh' ? 'zh-CN' : 'en-US'
+                    )
+                  )
               ) :
               confirmAction?.type === 'apply-profile' ? (
                 t('confirmApplyProfileDesc')

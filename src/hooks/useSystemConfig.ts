@@ -406,7 +406,7 @@ function buildAdapterIpNetshScript(
     script += `${comments.dhcpCmd}\nInvoke-NetStep { netsh interface ipv4 set address name="${safeAdapterName}" source=dhcp }\n`;
     script += `Invoke-NetStep { netsh interface ipv4 set dns name="${safeAdapterName}" source=dhcp }\n`;
   } else {
-    const gw = gateway ? ` gateway=${gateway}` : '';
+    const gw = gateway ? ` gateway=${gateway}` : ' gateway=none';
     script += `${comments.primaryIpCmd}\nInvoke-NetStep { netsh interface ipv4 set address name="${safeAdapterName}" source=static address=${primaryIp} mask=${subnetMask}${gw} }\n`;
 
     if (adapter.additionalIps && adapter.additionalIps.length > 0) {
@@ -755,6 +755,7 @@ export function useSystemConfig() {
 
   const isMountedRef = useRef<boolean>(true);
   const fetchGenerationRef = useRef<number>(0);
+  const phase2PromiseRef = useRef<Promise<void> | null>(null);
   const adaptersRef = useRef<NetworkAdapter[]>(adaptersState);
   adaptersRef.current = adaptersState;
   const dirtyAdapterIdsRef = useRef<Set<string>>(new Set());
@@ -783,9 +784,10 @@ export function useSystemConfig() {
     []
   );
 
-  const fetchInitialData = useCallback(async (options?: { forceOverwrite?: boolean }) => {
+  const fetchInitialData = useCallback(async (options?: { forceOverwrite?: boolean; awaitBackgroundSync?: boolean }) => {
     const gen = ++fetchGenerationRef.current;
     const forceOverwrite = options?.forceOverwrite === true;
+    const awaitBackgroundSync = options?.awaitBackgroundSync === true;
     if (forceOverwrite) {
       dirtyAdapterIdsRef.current.clear();
       dirtySystemRef.current = false;
@@ -857,7 +859,7 @@ export function useSystemConfig() {
 
           // Phase 2: Deferred Non-Blocking Dual Query (PowerShell Get-NetAdapter + WMI Win32_NetworkAdapter + Tcpip Registry)
           setIsBackgroundSyncing(true);
-          void (async () => {
+          const phase2Task = (async () => {
             try {
               // Yield a frame so Phase 1 UI renders immediately before spawning PowerShell
               await new Promise(resolve => setTimeout(resolve, 16));
@@ -1198,6 +1200,7 @@ try {
                   ? matchedDual.isDisabled
                   : (adapter.status === 'Disabled' || adapter.isEnabled === false);
                 const resolvedMac = adapter.macAddress || matchedDual?.macAddress || '';
+                const resolvedDescription = (adapter.description || '').trim() || (matchedDual?.description || '').trim();
 
                 const resolvedIpv6 = ipv6StatusByName.has(adapter.name.toLowerCase())
                   ? ipv6StatusByName.get(adapter.name.toLowerCase())!
@@ -1208,6 +1211,7 @@ try {
                   isVirtual: isVirt,
                   type: isVirt ? ('Virtual' as const) : adapter.type,
                   macAddress: resolvedMac,
+                  description: resolvedDescription,
                   ipv6Enabled: resolvedIpv6
                 };
 
@@ -1314,8 +1318,15 @@ try {
               if (isMountedRef.current && fetchGenerationRef.current === gen) {
                 setIsBackgroundSyncing(false);
               }
+              if (phase2PromiseRef.current === phase2Task) {
+                phase2PromiseRef.current = null;
+              }
             }
           })();
+          phase2PromiseRef.current = phase2Task;
+          if (awaitBackgroundSync) {
+            await phase2Task;
+          }
         } catch (err: any) {
           console.error('Native API Error:', err);
           if (!isMountedRef.current || fetchGenerationRef.current !== gen) return;
@@ -1359,6 +1370,7 @@ try {
             isEnabled: true,
             ipv6Enabled: true,
             isVirtual: false,
+            description: 'Realtek PCIe GbE Family Controller',
             ipAddress: '192.168.1.100',
             subnetMask: '255.255.255.0',
             gateway: '192.168.1.1',
@@ -1378,6 +1390,7 @@ try {
             isEnabled: true,
             ipv6Enabled: true,
             isVirtual: false,
+            description: 'Intel(R) Wi-Fi 6E AX211 160MHz',
             ipAddress: '',
             subnetMask: '',
             gateway: '',
@@ -1395,6 +1408,7 @@ try {
             isEnabled: false,
             ipv6Enabled: false,
             isVirtual: false,
+            description: 'Intel(R) Ethernet Connection (17) I219-V',
             ipAddress: '10.10.10.50',
             subnetMask: '255.255.255.0',
             gateway: '10.10.10.1',
@@ -1414,6 +1428,7 @@ try {
             isEnabled: true,
             ipv6Enabled: true,
             isVirtual: true,
+            description: 'Hyper-V Virtual Ethernet Adapter',
             ipAddress: '172.28.16.1',
             subnetMask: '255.255.240.0',
             gateway: '',
@@ -1540,15 +1555,28 @@ try {
       showToast(t('profileNameRequiredToast'), 'error');
       return null;
     }
-    const normalizedConfig = toProfileConfig(input.config);
-    const errKey = validateIpProfileConfig(normalizedConfig);
+    const errKey = validateIpProfileConfig(input.config);
     if (errKey) {
       showToast(t(errKey), 'error');
       return null;
     }
+    const normalizedConfig = toProfileConfig(input.config);
 
     const now = Date.now();
     const existing = input.id ? profilesRef.current.find(p => p.id === input.id) : undefined;
+    const hasDuplicateName = profilesRef.current.some(
+      p => p.name.toLowerCase() === trimmedName.toLowerCase() && p.id !== existing?.id
+    );
+    if (hasDuplicateName) {
+      showToast(t('profileDuplicateNameToast'), 'error');
+      return null;
+    }
+
+    if (!existing && profilesRef.current.length >= MAX_IP_PROFILES) {
+      showToast(t('profileLimitReachedToast').replace('{max}', String(MAX_IP_PROFILES)), 'error');
+      return null;
+    }
+
     let savedEntry: IpProfileEntry;
     let next: IpProfileEntry[];
 
@@ -1572,7 +1600,7 @@ try {
         updatedAt: now,
         config: normalizedConfig
       };
-      next = [savedEntry, ...profilesRef.current].slice(0, MAX_IP_PROFILES);
+      next = [savedEntry, ...profilesRef.current];
     }
 
     profilesRef.current = next;
@@ -1646,11 +1674,11 @@ try {
           skipped++;
           continue;
         }
-        const normalizedCfg = toProfileConfig(rawItem.config);
-        if (validateIpProfileConfig(normalizedCfg)) {
+        if (validateIpProfileConfig(rawItem.config)) {
           skipped++;
           continue;
         }
+        const normalizedCfg = toProfileConfig(rawItem.config);
 
         const existingIndex = working.findIndex(p => p.name.toLowerCase() === trimmedName.toLowerCase());
         const note = typeof rawItem.note === 'string' && rawItem.note.trim() ? rawItem.note.trim() : undefined;
@@ -1660,16 +1688,19 @@ try {
             : undefined;
 
         if (existingIndex >= 0) {
+          const prevProfile = working[existingIndex];
+          const hasNote = Object.prototype.hasOwnProperty.call(rawItem, 'note');
+          const hasPreferred = Object.prototype.hasOwnProperty.call(rawItem, 'preferredAdapterName');
           working[existingIndex] = {
-            ...working[existingIndex],
+            ...prevProfile,
             name: trimmedName,
-            note,
-            preferredAdapterName,
+            note: hasNote ? note : prevProfile.note,
+            preferredAdapterName: hasPreferred ? preferredAdapterName : prevProfile.preferredAdapterName,
             updatedAt: now,
             config: normalizedCfg
           };
           updated++;
-        } else {
+        } else if (working.length < MAX_IP_PROFILES) {
           working.unshift({
             id: `prof-${now}-${i}-${Math.random().toString(36).slice(2, 7)}`,
             name: trimmedName,
@@ -1680,22 +1711,33 @@ try {
             config: normalizedCfg
           });
           added++;
+        } else {
+          skipped++;
         }
       }
 
       if (added === 0 && updated === 0) {
-        showToast(t('profileImportEmptyToast'), 'info');
+        showToast(
+          skipped > 0 && working.length >= MAX_IP_PROFILES
+            ? t('profileLimitReachedToast').replace('{max}', String(MAX_IP_PROFILES))
+            : t('profileImportEmptyToast'),
+          'info'
+        );
         return { added, updated, skipped };
       }
 
-      const trimmedList = working.slice(0, MAX_IP_PROFILES);
-      profilesRef.current = trimmedList;
-      setProfiles(trimmedList);
-      persistIpProfiles(trimmedList);
+      profilesRef.current = working;
+      setProfiles(working);
+      persistIpProfiles(working);
       showToast(
-        t('profileImportSuccessToast')
-          .replace('{added}', String(added))
-          .replace('{updated}', String(updated)),
+        skipped > 0
+          ? t('profileImportSuccessSkippedToast')
+              .replace('{added}', String(added))
+              .replace('{updated}', String(updated))
+              .replace('{skipped}', String(skipped))
+          : t('profileImportSuccessToast')
+              .replace('{added}', String(added))
+              .replace('{updated}', String(updated)),
         'success'
       );
       return { added, updated, skipped };
@@ -1711,7 +1753,7 @@ try {
     setIsRefreshingAdapters(true);
     try {
       if (isTauriEnv()) {
-        await fetchInitialData({ forceOverwrite: false });
+        await fetchInitialData({ forceOverwrite: false, awaitBackgroundSync: true });
       } else {
         await new Promise(resolve => setTimeout(resolve, 250));
         if (!isMountedRef.current) return;
@@ -1873,7 +1915,7 @@ try {
       const comments = getScriptComments(language);
 
       const adapter = adaptersRef.current.find(a => a.id === selectedAdapterId);
-      const originalAdapter = originalAdapters.find(a => a.id === selectedAdapterId);
+      const originalAdapter = originalAdaptersRef.current.find(a => a.id === selectedAdapterId);
       
       if (adapter) {
         const safeAdapterName = escapePsDoubleQuoted(adapter.name);
@@ -2039,9 +2081,21 @@ try {
         // Web Preview Mock
         console.log("Mock saveNetworkConfig executed with script:", wrappedScript);
         dirtyAdapterIdsRef.current.delete(selectedAdapterId);
-        const snapshotAdapters = [...adaptersRef.current];
-        setOriginalAdapters(snapshotAdapters);
-        saveStartupSnapshot(systemInfo, snapshotAdapters);
+        const nextAdapters = adaptersRef.current.map(a => {
+          if (a.id !== selectedAdapterId) return cloneAdapter(a);
+          const nextStatus: NetworkAdapter['status'] = !a.isEnabled
+            ? 'Disabled'
+            : (a.isDhcp || Boolean((a.ipAddress || '').trim()))
+            ? 'Connected'
+            : 'Disconnected';
+          return {
+            ...cloneAdapter(a),
+            status: nextStatus
+          };
+        });
+        setAdaptersState(nextAdapters);
+        setOriginalAdapters(nextAdapters);
+        saveStartupSnapshot(systemInfo, nextAdapters);
         showToast(t('saveSuccess'), 'success');
       }
     } catch (error) {
@@ -2055,7 +2109,7 @@ try {
         setIsSaving(false);
       }
     }
-  }, [originalAdapters, systemInfo, fetchInitialData, appendBackup, language, t, showToast]);
+  }, [systemInfo, fetchInitialData, appendBackup, language, t, showToast]);
 
   const restoreAdapterBackup = useCallback(async (backupId: string) => {
     if (isSavingRef.current) return;
@@ -2073,6 +2127,11 @@ try {
         originalAdaptersRef.current.find(a => a.id === entry.adapterId) ||
         originalAdaptersRef.current.find(a => a.name.toLowerCase() === entry.adapterName.toLowerCase());
 
+      if (!liveAdapter && !liveOriginal) {
+        showToast(t('backupRestoreErrorToast'), 'error');
+        return;
+      }
+
       const targetName = liveAdapter?.name || entry.adapterName;
       const safeAdapterName = escapePsDoubleQuoted(targetName);
       const cfg = entry.config;
@@ -2084,11 +2143,20 @@ try {
           : `${comments.disableCmd}\nDisable-NetAdapter -Name "${safeAdapterName}" -Confirm:$false\n`;
       }
       if (cfg.isEnabled) {
-        script += buildAdapterIpNetshScript(cfg, safeAdapterName, comments);
+        const normalizedCfg = toProfileConfig(cfg);
+        const validationErrorKey = validateIpProfileConfig(normalizedCfg);
+        if (validationErrorKey) {
+          showToast(t(validationErrorKey), 'error');
+          return;
+        }
+        script += buildAdapterIpNetshScript(normalizedCfg, safeAdapterName, comments);
       }
 
       if (!script) {
-        showToast(t('backupRestoreErrorToast'), 'error');
+        if (liveAdapter) {
+          dirtyAdapterIdsRef.current.delete(liveAdapter.id);
+        }
+        showToast(t('backupAlreadyMatchesToast').replace('{name}', targetName), 'info');
         return;
       }
 
@@ -2115,7 +2183,7 @@ try {
         showToast(t('backupRestoreSuccessToast').replace('{name}', targetName), 'success');
         await new Promise(resolve => setTimeout(resolve, 450));
         if (isMountedRef.current) {
-          await fetchInitialData({ forceOverwrite: true });
+          await fetchInitialData();
         }
       } else {
         // Web Preview Mock
@@ -2207,12 +2275,12 @@ try {
         showToast(
           t('profileAppliedToast')
             .replace('{profile}', profile.name)
-            .replace('{adapter}', liveAdapter.name),
+            .replace('{name}', liveAdapter.name),
           'success'
         );
         await new Promise(resolve => setTimeout(resolve, 450));
         if (isMountedRef.current) {
-          await fetchInitialData({ forceOverwrite: true });
+          await fetchInitialData();
         }
       } else {
         console.log('Mock applyProfileToAdapter executed with script:', wrappedScript);
@@ -2222,7 +2290,7 @@ try {
               ? {
                   ...a,
                   isEnabled: true,
-                  status: 'Connected' as const,
+                  status: (normalizedCfg.isDhcp || Boolean((normalizedCfg.ipAddress || '').trim()) ? 'Connected' : 'Disconnected') as NetworkAdapter['status'],
                   isDhcp: normalizedCfg.isDhcp,
                   ipAddress: normalizedCfg.ipAddress,
                   subnetMask: normalizedCfg.subnetMask,
@@ -2242,7 +2310,7 @@ try {
         showToast(
           t('profileAppliedMockToast')
             .replace('{profile}', profile.name)
-            .replace('{adapter}', liveAdapter.name),
+            .replace('{name}', liveAdapter.name),
           'success'
         );
       }
@@ -2299,8 +2367,8 @@ try {
     if (isSavingRef.current || isRenewingDhcp) return;
     const allAdapters = adaptersRef.current.filter(a => a.id !== 'loading' && a.id !== 'error');
     const selected = adapterId ? allAdapters.find(a => a.id === adapterId) : undefined;
-    const targetSingle = Boolean(selected && selected.isEnabled && selected.isDhcp);
-    const hasAnyEnabledDhcp = allAdapters.some(a => a.isEnabled && a.isDhcp);
+    const targetSingle = Boolean(selected && selected.isEnabled && selected.isDhcp && selected.status === 'Connected');
+    const hasAnyEnabledDhcp = allAdapters.some(a => a.isEnabled && a.isDhcp && a.status === 'Connected');
 
     if (!targetSingle && !hasAnyEnabledDhcp) {
       showToast(t('dhcpRenewNoAdapterToast'), 'info');
@@ -2316,8 +2384,7 @@ try {
         const body = targetSingle && selected
           ? [
               comments.dhcpReleaseCmd,
-              `$global:LASTEXITCODE = 0`,
-              `ipconfig /release "${escapePsDoubleQuoted(selected.name)}" 2>&1 | Out-Null`,
+              `try { $prevEap = $ErrorActionPreference; $ErrorActionPreference = 'Continue'; $global:LASTEXITCODE = 0; ipconfig /release "${escapePsDoubleQuoted(selected.name)}" 2>&1 | Out-Null } catch {} finally { $ErrorActionPreference = $prevEap }`,
               comments.dhcpRenewCmd,
               `Invoke-NetStep { ipconfig /renew "${escapePsDoubleQuoted(selected.name)}" }`
             ].join('\n')
@@ -2325,7 +2392,7 @@ try {
               comments.dhcpReleaseCmd,
               `$dhcpTargets = @(Get-NetIPInterface -AddressFamily IPv4 -Dhcp Enabled -ErrorAction SilentlyContinue | Where-Object { $_.ConnectionState -eq 'Connected' } | Select-Object -ExpandProperty InterfaceAlias -Unique)`,
               `if ($dhcpTargets.Count -eq 0) { throw "NO_DHCP_ADAPTER" }`,
-              `foreach ($n in $dhcpTargets) { $global:LASTEXITCODE = 0; ipconfig /release "$n" 2>&1 | Out-Null }`,
+              `foreach ($n in $dhcpTargets) { try { $prevEap = $ErrorActionPreference; $ErrorActionPreference = 'Continue'; $global:LASTEXITCODE = 0; ipconfig /release "$n" 2>&1 | Out-Null } catch {} finally { $ErrorActionPreference = $prevEap } }`,
               comments.dhcpRenewCmd,
               `foreach ($n in $dhcpTargets) { Invoke-NetStep { ipconfig /renew "$n" } }`
             ].join('\n');
@@ -2389,6 +2456,10 @@ try {
   }, []);
 
   const applyDns = useCallback((adapterId: string, primary: string, secondary: string) => {
+    const target = adaptersRef.current.find(a => a.id === adapterId);
+    const needsIpNotice = Boolean(
+      target && target.isDhcp && (!(target.ipAddress || '').trim() || !(target.subnetMask || '').trim())
+    );
     dirtyAdapterIdsRef.current.add(adapterId);
     setAdapters(prev => prev.map(adapter => 
       adapter.id === adapterId ? {
@@ -2398,7 +2469,10 @@ try {
         isDhcp: false
       } : adapter
     ));
-  }, []);
+    if (needsIpNotice) {
+      showToast(t('quickDnsNeedsIpToast'), 'info');
+    }
+  }, [showToast, t]);
 
   const toggleAdapterEnabled = useCallback(async (adapterId: string, targetState?: boolean) => {
     if (isSavingRef.current) return;

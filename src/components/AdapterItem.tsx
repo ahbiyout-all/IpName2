@@ -179,10 +179,10 @@ export const AdapterItem = memo(({ adapter, isSaving, onUpdate, onSave, onReques
         mockTimersRef.current.delete(timer);
         if (!isMountedRef.current || primaryConflictReqRef.current !== reqId) return;
         const isConflict = targetIp.endsWith('.99');
-        if (ownMac && (isSameMac(ownMac, 'AA:BB:CC:11:22:33') || isSameMac(ownMac, '18:C0:4D:7F:68:08'))) {
-          setConflictState({ kind: 'own_adapter', ip: targetIp, mac: ownMac });
-        } else if (isConflict) {
+        if (isConflict) {
           setConflictState({ kind: 'conflict', mac: 'AA:BB:CC:11:22:33' });
+        } else if (ownMac && (isSameMac(ownMac, 'AA:BB:CC:11:22:33') || isSameMac(ownMac, '18:C0:4D:7F:68:08'))) {
+          setConflictState({ kind: 'own_adapter', ip: targetIp, mac: ownMac });
         } else {
           setConflictState({ kind: 'available', ip: targetIp });
         }
@@ -312,18 +312,18 @@ export const AdapterItem = memo(({ adapter, isSaving, onUpdate, onSave, onReques
         mockTimersRef.current.delete(timer);
         if (!isMountedRef.current || secGlobalGenRef.current !== globalGen || secConflictGenRef.current[rowKey] !== reqGen) return;
         const isConflict = trimmedIp.endsWith('.99');
-        if (ownMac && (isSameMac(ownMac, 'AA:BB:CC:11:22:33') || isSameMac(ownMac, '18:C0:4D:7F:68:08'))) {
+        if (isConflict) {
+          setSecConflictStates(prev => ({
+            ...prev,
+            [rowKey]: { checking: false, state: { kind: 'conflict', mac: 'AA:BB:CC:11:22:33' } }
+          }));
+        } else if (ownMac && (isSameMac(ownMac, 'AA:BB:CC:11:22:33') || isSameMac(ownMac, '18:C0:4D:7F:68:08'))) {
           setSecConflictStates(prev => ({
             ...prev,
             [rowKey]: {
               checking: false,
               state: { kind: 'own_adapter', isSecondary: true, ip: trimmedIp, mac: ownMac }
             }
-          }));
-        } else if (isConflict) {
-          setSecConflictStates(prev => ({
-            ...prev,
-            [rowKey]: { checking: false, state: { kind: 'conflict', mac: 'AA:BB:CC:11:22:33' } }
           }));
         } else {
           setSecConflictStates(prev => ({
@@ -464,11 +464,15 @@ export const AdapterItem = memo(({ adapter, isSaving, onUpdate, onSave, onReques
   const primaryConflict = resolveConflictDisplay(conflictState);
   const isVirtual = adapter.type === 'Virtual' || adapter.isVirtual === true || isVirtualAdapter(adapter.name, adapter.type, adapter.description, adapter.isVirtual, adapter.macAddress);
   const ipv6Enabled = adapter.ipv6Enabled !== false;
+  const deviceDesc = (adapter.description || '').trim();
+  const adapterTooltip = deviceDesc && deviceDesc !== adapter.name
+    ? `${adapter.name}\n${t('adapterDeviceNameLabel')}: ${deviceDesc}`
+    : adapter.name;
 
   return (
     <div className="card p-2.5">
       <div className="flex items-center justify-between gap-2 mb-1.5">
-        <div className="flex items-center gap-2 min-w-0 flex-1">
+        <div className="flex items-center gap-2 min-w-0 flex-1" title={adapterTooltip}>
           <div className={`w-7 h-7 rounded-lg flex items-center justify-center shrink-0 ${
             adapter.status === 'Connected'
               ? isVirtual
@@ -488,9 +492,9 @@ export const AdapterItem = memo(({ adapter, isSaving, onUpdate, onSave, onReques
           </div>
           <div className="min-w-0 flex-1">
             <div className="flex items-center gap-1.5 flex-wrap">
-              <h3 className="font-bold text-sm leading-none truncate max-w-[130px]" title={adapter.name}>{adapter.name}</h3>
+              <h3 className="font-bold text-sm leading-none truncate max-w-[130px]">{adapter.name}</h3>
               {isVirtual ? (
-                <span className="text-[9px] px-1.5 py-0.5 rounded font-extrabold bg-amber-500/15 text-amber-500 border border-amber-500/30 shrink-0" title={t('virtualNicDesc')}>
+                <span className="text-[9px] px-1.5 py-0.5 rounded font-extrabold bg-amber-500/15 text-amber-500 border border-amber-500/30 shrink-0">
                   {t('virtualEthernet')}
                 </span>
               ) : adapter.type === 'Wi-Fi' ? (
@@ -498,7 +502,7 @@ export const AdapterItem = memo(({ adapter, isSaving, onUpdate, onSave, onReques
                   {t('wifi')}
                 </span>
               ) : (
-                <span className="text-[9px] px-1.5 py-0.5 rounded font-extrabold bg-emerald-500/15 text-emerald-600 dark:text-emerald-400 border border-emerald-500/30 shrink-0" title={t('physicalNicDesc')}>
+                <span className="text-[9px] px-1.5 py-0.5 rounded font-extrabold bg-emerald-500/15 text-emerald-600 dark:text-emerald-400 border border-emerald-500/30 shrink-0">
                   {t('physicalEthernet')}
                 </span>
               )}

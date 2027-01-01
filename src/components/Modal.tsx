@@ -1,5 +1,6 @@
 import React, { useEffect } from 'react';
 import { X } from 'lucide-react';
+import { useLanguage } from '../contexts/LanguageContext';
 
 interface ModalProps {
   isOpen: boolean;
@@ -20,6 +21,7 @@ export const Modal: React.FC<ModalProps> = ({
   preventClose = false,
   maxWidthClass = 'max-w-md'
 }) => {
+  const { t } = useLanguage();
   useEffect(() => {
     if (!isOpen || preventClose) return;
     const handleKeyDown = (event: KeyboardEvent) => {
@@ -51,6 +53,7 @@ export const Modal: React.FC<ModalProps> = ({
             <button 
               type="button"
               onClick={onClose}
+              aria-label={t('close')}
               className="p-1 rounded-md hover:bg-black/10 dark:hover:bg-white/10 transition-colors cursor-pointer"
             >
               <X size={16} />

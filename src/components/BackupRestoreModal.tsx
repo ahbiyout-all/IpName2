@@ -105,6 +105,11 @@ export const BackupRestoreModal: React.FC<BackupRestoreModalProps> = ({
   const [draftConfig, setDraftConfig] = useState<IpProfileConfig>({ ...EMPTY_PROFILE_CONFIG, additionalIps: [] });
 
   const fileInputRef = useRef<HTMLInputElement | null>(null);
+  const nextSecRowKeyRef = useRef(1);
+  const [draftSecRowKeys, setDraftSecRowKeys] = useState<string[]>([]);
+
+  const allocSecRowKeys = (count: number) =>
+    Array.from({ length: count }, () => `sec-row-${nextSecRowKeyRef.current++}`);
 
   const hasValidSelectedAdapter = Boolean(
     selectedAdapter && selectedAdapter.id !== 'loading' && selectedAdapter.id !== 'error'
@@ -156,15 +161,18 @@ export const BackupRestoreModal: React.FC<BackupRestoreModalProps> = ({
   }, [profiles, profileSearch]);
 
   const openNewProfileEditor = () => {
+    const nextConfig = adapterToDraftConfig(selectedAdapter);
     setEditingProfileId(undefined);
     setDraftName('');
     setDraftNote('');
     setDraftPreferredAdapter(hasValidSelectedAdapter && selectedAdapter ? selectedAdapter.name : '');
-    setDraftConfig(adapterToDraftConfig(selectedAdapter));
+    setDraftConfig(nextConfig);
+    setDraftSecRowKeys(allocSecRowKeys(nextConfig.additionalIps?.length || 0));
     setIsEditorOpen(true);
   };
 
   const openEditProfileEditor = (profile: IpProfileEntry) => {
+    const nextAdditional = (profile.config.additionalIps || []).map(sec => ({ ...sec }));
     setEditingProfileId(profile.id);
     setDraftName(profile.name);
     setDraftNote(profile.note || '');
@@ -176,17 +184,35 @@ export const BackupRestoreModal: React.FC<BackupRestoreModalProps> = ({
       gateway: profile.config.gateway || '',
       primaryDns: profile.config.primaryDns || '',
       secondaryDns: profile.config.secondaryDns || '',
-      additionalIps: (profile.config.additionalIps || []).map(sec => ({ ...sec }))
+      additionalIps: nextAdditional
     });
+    setDraftSecRowKeys(allocSecRowKeys(nextAdditional.length));
     setIsEditorOpen(true);
   };
 
   const promoteBackupToProfile = (backup: AdapterBackupEntry) => {
+    const nextConfig = adapterToDraftConfig(backup.config);
+    const existingNames = new Set(profiles.map(p => p.name.trim().toLowerCase()));
+    const baseName = backup.adapterName.trim().slice(0, 40) || 'Profile';
+    let candidateName = baseName;
+    if (existingNames.has(candidateName.toLowerCase())) {
+      let counter = 2;
+      while (counter < 100) {
+        const suffix = ` (${counter})`;
+        const nextCandidate = `${baseName.slice(0, Math.max(1, 40 - suffix.length))}${suffix}`;
+        if (!existingNames.has(nextCandidate.toLowerCase())) {
+          candidateName = nextCandidate;
+          break;
+        }
+        counter++;
+      }
+    }
     setEditingProfileId(undefined);
-    setDraftName(backup.adapterName);
+    setDraftName(candidateName);
     setDraftNote('');
     setDraftPreferredAdapter(backup.adapterName);
-    setDraftConfig(adapterToDraftConfig(backup.config));
+    setDraftConfig(nextConfig);
+    setDraftSecRowKeys(allocSecRowKeys(nextConfig.additionalIps?.length || 0));
     setActiveTab('profiles');
     setIsEditorOpen(true);
   };
@@ -246,6 +272,7 @@ export const BackupRestoreModal: React.FC<BackupRestoreModalProps> = ({
         { ipAddress: '', subnetMask: prev.subnetMask || '255.255.255.0', skipAsSource: true }
       ]
     }));
+    setDraftSecRowKeys(prev => [...prev, `sec-row-${nextSecRowKeyRef.current++}`]);
   };
 
   const updateDraftSecondaryIp = (idx: number, field: 'ipAddress' | 'subnetMask' | 'skipAsSource', value: string | boolean) => {
@@ -260,6 +287,7 @@ export const BackupRestoreModal: React.FC<BackupRestoreModalProps> = ({
       ...prev,
       additionalIps: (prev.additionalIps || []).filter((_, i) => i !== idx)
     }));
+    setDraftSecRowKeys(prev => prev.filter((_, i) => i !== idx));
   };
 
   return (
@@ -297,7 +325,7 @@ export const BackupRestoreModal: React.FC<BackupRestoreModalProps> = ({
         </div>
       }
     >
-      <div className="flex flex-col gap-3">
+      <div className="flex flex-col gap-3 max-h-[70vh] overflow-y-auto pr-1 custom-scrollbar">
         {/* Top Segmented Tabs: IP Profiles vs Auto Backups */}
         <div className="grid grid-cols-2 gap-1 p-1 rounded-xl bg-[var(--background)] border border-[var(--border)]">
           <button
@@ -391,21 +419,25 @@ export const BackupRestoreModal: React.FC<BackupRestoreModalProps> = ({
                     {hasValidSelectedAdapter && selectedAdapter && (
                       <button
                         type="button"
+                        disabled={isSaving}
                         onClick={() => {
-                          setDraftConfig(adapterToDraftConfig(selectedAdapter));
+                          const nextConfig = adapterToDraftConfig(selectedAdapter);
+                          setDraftConfig(nextConfig);
+                          setDraftSecRowKeys(allocSecRowKeys(nextConfig.additionalIps?.length || 0));
                           if (!draftPreferredAdapter) {
                             setDraftPreferredAdapter(selectedAdapter.name);
                           }
                         }}
-                        className="px-2 py-0.5 rounded text-[10px] font-semibold bg-primary/10 text-primary hover:bg-primary/20 transition-colors cursor-pointer"
+                        className="px-2 py-0.5 rounded text-[10px] font-semibold bg-primary/10 text-primary hover:bg-primary/20 disabled:opacity-40 disabled:cursor-not-allowed transition-colors cursor-pointer"
                       >
                         {t('profileLoadFromCurrent').replace('{name}', selectedAdapter.name)}
                       </button>
                     )}
                     <button
                       type="button"
+                      disabled={isSaving}
                       onClick={() => setIsEditorOpen(false)}
-                      className="p-1 rounded text-[var(--text-muted)] hover:text-foreground cursor-pointer"
+                      className="p-1 rounded text-[var(--text-muted)] hover:text-foreground disabled:opacity-40 disabled:cursor-not-allowed cursor-pointer"
                       aria-label={t('cancel')}
                     >
                       <X size={13} />
@@ -421,10 +453,11 @@ export const BackupRestoreModal: React.FC<BackupRestoreModalProps> = ({
                     <input
                       type="text"
                       value={draftName}
+                      disabled={isSaving}
                       onChange={(e) => setDraftName(e.target.value)}
                       placeholder={t('profileNamePlaceholder')}
                       maxLength={40}
-                      className="w-full px-2.5 py-1.5 text-xs rounded-lg bg-[var(--card)] border border-[var(--border)] focus:outline-none focus:border-primary"
+                      className="w-full px-2.5 py-1.5 text-xs rounded-lg bg-[var(--card)] border border-[var(--border)] focus:outline-none focus:border-primary disabled:opacity-60"
                       autoFocus
                     />
                   </div>
@@ -435,10 +468,11 @@ export const BackupRestoreModal: React.FC<BackupRestoreModalProps> = ({
                     <input
                       type="text"
                       value={draftNote}
+                      disabled={isSaving}
                       onChange={(e) => setDraftNote(e.target.value)}
                       placeholder={t('profileNotePlaceholder')}
                       maxLength={60}
-                      className="w-full px-2.5 py-1.5 text-xs rounded-lg bg-[var(--card)] border border-[var(--border)] focus:outline-none focus:border-primary"
+                      className="w-full px-2.5 py-1.5 text-xs rounded-lg bg-[var(--card)] border border-[var(--border)] focus:outline-none focus:border-primary disabled:opacity-60"
                     />
                   </div>
                 </div>
@@ -448,8 +482,9 @@ export const BackupRestoreModal: React.FC<BackupRestoreModalProps> = ({
                   <div className="inline-flex items-center gap-1 p-0.5 rounded-lg bg-[var(--card)] border border-[var(--border)] text-[11px]">
                     <button
                       type="button"
+                      disabled={isSaving}
                       onClick={() => setDraftConfig(prev => ({ ...prev, isDhcp: true }))}
-                      className={`px-2.5 py-1 rounded-md font-bold transition-colors cursor-pointer ${
+                      className={`px-2.5 py-1 rounded-md font-bold transition-colors disabled:opacity-40 disabled:cursor-not-allowed cursor-pointer ${
                         draftConfig.isDhcp
                           ? 'bg-primary text-primary-foreground'
                           : 'text-[var(--text-muted)] hover:text-foreground'
@@ -459,8 +494,9 @@ export const BackupRestoreModal: React.FC<BackupRestoreModalProps> = ({
                     </button>
                     <button
                       type="button"
+                      disabled={isSaving}
                       onClick={() => setDraftConfig(prev => ({ ...prev, isDhcp: false }))}
-                      className={`px-2.5 py-1 rounded-md font-bold transition-colors cursor-pointer ${
+                      className={`px-2.5 py-1 rounded-md font-bold transition-colors disabled:opacity-40 disabled:cursor-not-allowed cursor-pointer ${
                         !draftConfig.isDhcp
                           ? 'bg-primary text-primary-foreground'
                           : 'text-[var(--text-muted)] hover:text-foreground'
@@ -473,8 +509,9 @@ export const BackupRestoreModal: React.FC<BackupRestoreModalProps> = ({
                   {!draftConfig.isDhcp && (
                     <button
                       type="button"
+                      disabled={isSaving}
                       onClick={addDraftSecondaryIp}
-                      className="inline-flex items-center gap-1 text-[10px] font-semibold text-primary hover:underline cursor-pointer"
+                      className="inline-flex items-center gap-1 text-[10px] font-semibold text-primary hover:underline disabled:opacity-40 disabled:cursor-not-allowed cursor-pointer"
                     >
                       <Plus size={11} />
                       <span>{t('addSecondaryIp')}</span>
@@ -492,9 +529,10 @@ export const BackupRestoreModal: React.FC<BackupRestoreModalProps> = ({
                         <input
                           type="text"
                           value={draftConfig.ipAddress}
+                          disabled={isSaving}
                           onChange={(e) => setDraftConfig(prev => ({ ...prev, ipAddress: e.target.value }))}
                           placeholder="192.168.1.50"
-                          className="w-full px-2.5 py-1 text-xs font-mono rounded-lg bg-[var(--card)] border border-[var(--border)] focus:outline-none focus:border-primary"
+                          className="w-full px-2.5 py-1 text-xs font-mono rounded-lg bg-[var(--card)] border border-[var(--border)] focus:outline-none focus:border-primary disabled:opacity-60"
                         />
                       </div>
                       <div>
@@ -504,9 +542,10 @@ export const BackupRestoreModal: React.FC<BackupRestoreModalProps> = ({
                         <input
                           type="text"
                           value={draftConfig.subnetMask}
+                          disabled={isSaving}
                           onChange={(e) => setDraftConfig(prev => ({ ...prev, subnetMask: e.target.value }))}
                           placeholder="255.255.255.0"
-                          className="w-full px-2.5 py-1 text-xs font-mono rounded-lg bg-[var(--card)] border border-[var(--border)] focus:outline-none focus:border-primary"
+                          className="w-full px-2.5 py-1 text-xs font-mono rounded-lg bg-[var(--card)] border border-[var(--border)] focus:outline-none focus:border-primary disabled:opacity-60"
                         />
                       </div>
                       <div>
@@ -516,9 +555,10 @@ export const BackupRestoreModal: React.FC<BackupRestoreModalProps> = ({
                         <input
                           type="text"
                           value={draftConfig.gateway}
+                          disabled={isSaving}
                           onChange={(e) => setDraftConfig(prev => ({ ...prev, gateway: e.target.value }))}
                           placeholder="192.168.1.1"
-                          className="w-full px-2.5 py-1 text-xs font-mono rounded-lg bg-[var(--card)] border border-[var(--border)] focus:outline-none focus:border-primary"
+                          className="w-full px-2.5 py-1 text-xs font-mono rounded-lg bg-[var(--card)] border border-[var(--border)] focus:outline-none focus:border-primary disabled:opacity-60"
                         />
                       </div>
                       <div className="grid grid-cols-2 gap-1.5">
@@ -529,9 +569,10 @@ export const BackupRestoreModal: React.FC<BackupRestoreModalProps> = ({
                           <input
                             type="text"
                             value={draftConfig.primaryDns}
+                            disabled={isSaving}
                             onChange={(e) => setDraftConfig(prev => ({ ...prev, primaryDns: e.target.value }))}
                             placeholder="8.8.8.8"
-                            className="w-full px-2 py-1 text-xs font-mono rounded-lg bg-[var(--card)] border border-[var(--border)] focus:outline-none focus:border-primary"
+                            className="w-full px-2 py-1 text-xs font-mono rounded-lg bg-[var(--card)] border border-[var(--border)] focus:outline-none focus:border-primary disabled:opacity-60"
                           />
                         </div>
                         <div>
@@ -541,9 +582,10 @@ export const BackupRestoreModal: React.FC<BackupRestoreModalProps> = ({
                           <input
                             type="text"
                             value={draftConfig.secondaryDns}
+                            disabled={isSaving}
                             onChange={(e) => setDraftConfig(prev => ({ ...prev, secondaryDns: e.target.value }))}
                             placeholder="8.8.4.4"
-                            className="w-full px-2 py-1 text-xs font-mono rounded-lg bg-[var(--card)] border border-[var(--border)] focus:outline-none focus:border-primary"
+                            className="w-full px-2 py-1 text-xs font-mono rounded-lg bg-[var(--card)] border border-[var(--border)] focus:outline-none focus:border-primary disabled:opacity-60"
                           />
                         </div>
                       </div>
@@ -554,32 +596,51 @@ export const BackupRestoreModal: React.FC<BackupRestoreModalProps> = ({
                         <span className="text-[10px] font-semibold text-[var(--text-muted)]">
                           {t('secondaryIps')} ({draftConfig.additionalIps.length})
                         </span>
-                        {draftConfig.additionalIps.map((sec, idx) => (
-                          <div key={idx} className="flex items-center gap-1.5">
-                            <input
-                              type="text"
-                              value={sec.ipAddress}
-                              onChange={(e) => updateDraftSecondaryIp(idx, 'ipAddress', e.target.value)}
-                              placeholder="10.0.0.50"
-                              className="flex-1 min-w-0 px-2 py-1 text-[11px] font-mono rounded bg-[var(--card)] border border-[var(--border)] focus:outline-none focus:border-primary"
-                            />
-                            <input
-                              type="text"
-                              value={sec.subnetMask}
-                              onChange={(e) => updateDraftSecondaryIp(idx, 'subnetMask', e.target.value)}
-                              placeholder="255.255.255.0"
-                              className="w-28 px-2 py-1 text-[11px] font-mono rounded bg-[var(--card)] border border-[var(--border)] focus:outline-none focus:border-primary"
-                            />
-                            <button
-                              type="button"
-                              onClick={() => removeDraftSecondaryIp(idx)}
-                              className="p-1 text-[var(--text-muted)] hover:text-red-500 cursor-pointer"
-                              aria-label={t('remove')}
-                            >
-                              <Trash2 size={12} />
-                            </button>
-                          </div>
-                        ))}
+                        {draftConfig.additionalIps.map((sec, idx) => {
+                          const isSkip = sec.skipAsSource !== false;
+                          return (
+                            <div key={draftSecRowKeys[idx] || `sec-fallback-${idx}`} className="flex items-center gap-1">
+                              <input
+                                type="text"
+                                value={sec.ipAddress}
+                                disabled={isSaving}
+                                onChange={(e) => updateDraftSecondaryIp(idx, 'ipAddress', e.target.value)}
+                                placeholder="10.0.0.50"
+                                className="flex-1 min-w-0 px-2 py-1 text-[11px] font-mono rounded bg-[var(--card)] border border-[var(--border)] focus:outline-none focus:border-primary disabled:opacity-60"
+                              />
+                              <input
+                                type="text"
+                                value={sec.subnetMask}
+                                disabled={isSaving}
+                                onChange={(e) => updateDraftSecondaryIp(idx, 'subnetMask', e.target.value)}
+                                placeholder="255.255.255.0"
+                                className="w-[106px] px-2 py-1 text-[11px] font-mono rounded bg-[var(--card)] border border-[var(--border)] focus:outline-none focus:border-primary disabled:opacity-60"
+                              />
+                              <button
+                                type="button"
+                                disabled={isSaving}
+                                onClick={() => updateDraftSecondaryIp(idx, 'skipAsSource', !isSkip)}
+                                title={isSkip ? t('skipAsSourceOnTooltip') : t('skipAsSourceOffTooltip')}
+                                className={`px-1.5 py-1 rounded text-[9px] font-bold border whitespace-nowrap shrink-0 transition-colors disabled:opacity-40 disabled:cursor-not-allowed cursor-pointer ${
+                                  isSkip
+                                    ? 'bg-emerald-500/10 border-emerald-500/30 text-emerald-700 dark:text-emerald-300'
+                                    : 'bg-amber-500/10 border-amber-500/30 text-amber-700 dark:text-amber-300'
+                                }`}
+                              >
+                                {isSkip ? t('skipAsSourceOn') : t('skipAsSourceOff')}
+                              </button>
+                              <button
+                                type="button"
+                                disabled={isSaving}
+                                onClick={() => removeDraftSecondaryIp(idx)}
+                                className="p-1 text-[var(--text-muted)] hover:text-red-500 disabled:opacity-40 disabled:cursor-not-allowed cursor-pointer shrink-0"
+                                aria-label={t('remove')}
+                              >
+                                <Trash2 size={12} />
+                              </button>
+                            </div>
+                          );
+                        })}
                       </div>
                     )}
                   </>
@@ -588,14 +649,16 @@ export const BackupRestoreModal: React.FC<BackupRestoreModalProps> = ({
                 <div className="flex items-center justify-end gap-1.5 pt-1">
                   <button
                     type="button"
+                    disabled={isSaving}
                     onClick={() => setIsEditorOpen(false)}
-                    className="px-3 py-1 rounded-lg text-[11px] font-semibold border border-[var(--border)] hover:bg-[var(--card-hover)] cursor-pointer"
+                    className="px-3 py-1 rounded-lg text-[11px] font-semibold border border-[var(--border)] hover:bg-[var(--card-hover)] disabled:opacity-40 disabled:cursor-not-allowed cursor-pointer"
                   >
                     {t('cancel')}
                   </button>
                   <button
                     type="submit"
-                    className="inline-flex items-center gap-1 px-3 py-1 rounded-lg bg-primary text-primary-foreground text-[11px] font-bold hover:opacity-90 cursor-pointer"
+                    disabled={isSaving}
+                    className="inline-flex items-center gap-1 px-3 py-1 rounded-lg bg-primary text-primary-foreground text-[11px] font-bold hover:opacity-90 disabled:opacity-40 disabled:cursor-not-allowed cursor-pointer"
                   >
                     <Check size={12} />
                     <span>{t('profileSaveBtn')}</span>

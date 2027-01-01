@@ -2,6 +2,90 @@
 
 본 문서는 **AhBiYout IpName2**의 버전별 업데이트 및 버그 수정 내역을 기록합니다.
 
+## [v1.18.5] - 2026-12-18
+
+### 1. 13차 자아성찰(Self-Reflection & Deep Audit) 및 오류 수정
+* **IP 프로필 보조 IP 검증 우회 결함 수정 (`src/hooks/useSystemConfig.ts`)**:
+  - `saveProfile`과 `importProfilesJson`에서 `toProfileConfig()`가 빈 행·중복 보조 IP를 먼저 제거한 뒤 `validateIpProfileConfig()`가 실행되어 `invalidSecondaryIp` / `duplicateIpWarning` 오류가 무시되던 구조적 결함을 발견·수정했습니다.
+  - 이제 원본 입력(`input.config`, `rawItem.config`)에 대해 먼저 엄격한 IPv4·연속 서브넷·중복 검증을 수행한 뒤 정규화(`toProfileConfig`)하며, 기존 저장 데이터 로더(`loadIpProfiles`)의 하위 호환성은 그대로 유지합니다.
+* **공통 모달 접근성·복사 버튼 언마운트 가드 및 공백 차단 (`src/components/Modal.tsx`, `src/components/CopyButton.tsx`, `src/components/SystemSection.tsx`)**:
+  - `Modal.tsx` 닫기 버튼에 다국어 `aria-label={t('close')}`를 추가해 `ConfirmModal.tsx`와 접근성 규격을 통일했습니다.
+  - `CopyButton.tsx`에 `isMountedRef` 생명주기 가드를 추가해 비동기 `navigator.clipboard.writeText` 완료 시 언마운트 이후 상태 갱신·타이머 누수를 차단하고, 공백 문자열만 전달된 경우 버튼을 비활성화합니다.
+  - `SystemSection.tsx`에서 컴퓨터 이름 복사 시 `info.computerName.trim()`을 전달하고 공백 상태에서 복사 버튼이 비활성화되도록 보완했습니다.
+* **기술 문서 정합성 교정 및 버전 삼중 동기화 (`docs/*`, `v1.18.5`)**:
+  - `docs/README.md`의 로드맵 범위를 `ROADMAP-001 ~ ROADMAP-054`로 최신화하고, `docs/README.md`·`docs/BLOGGER_POST.md`에 섞여 있던 `v1.18.0 ~ v1.18.5` 버전별 변경 표기를 정확히 분리했습니다.
+  - Semantic Versioning **PATCH** 승급(`1.18.4` ➔ `1.18.5`)을 10지점 락스텝·빌드 스크립트·다국어 README 4종·`ROADMAP-054` 및 `/docs/` 전체에 동기화했습니다.
+
+---
+
+## [v1.18.4] - 2026-12-18
+
+### 1. 경계 상황 4건 보완
+* **IP 프로필 JSON 병합 시 누락 필드 보존 (`src/hooks/useSystemConfig.ts`)**:
+  - `importProfilesJson`에서 동일 이름 프로필을 업데이트할 때 JSON 항목에 `note` 또는 `preferredAdapterName` 키가 생략된 경우 기존 값을 `undefined`로 덮어쓰지 않고 보존하도록 개선했습니다.
+* **가상 어댑터 전용 PC 초기 필터 자동 전환 (`src/App.tsx`)**:
+  - 앱 초기 로드 시 물리 어댑터가 0개이고 가상 어댑터만 존재하는 환경에서는 1회에 한해 기본 `adapterFilter`를 `virtual`로 자동 전환해 첫 화면에 어댑터 목록이 즉시 표시되도록 개선했습니다.
+* **백업 스냅샷 → 프로필 전환 시 중복 이름 자동 회피 (`src/components/BackupRestoreModal.tsx`)**:
+  - `promoteBackupToProfile` 실행 시 어댑터명과 동일한 프로필이 이미 존재하면 `(2)`, `(3)` 접미사(최대 40자 제한 유지)를 붙여 고유 기본 이름을 자동 제안하도록 개선했습니다.
+* **웹 미리보기 IP 충돌 모의 검사 순서 교정 (`src/components/AdapterItem.tsx`)**:
+  - 웹 미리보기 모의 ARP 검사(기본·보조 IP)에서 `.99` 충돌 분기를 `own_adapter` 분기보다 먼저 평가하도록 수정해 기본 `Ethernet` 어댑터에서도 충돌 경고 테스트가 가능하도록 했습니다(실제 Windows 빌드 영향 없음).
+* **버전 삼중 동기화 (`v1.18.4`)**:
+  - Semantic Versioning **PATCH** 승급(`1.18.3` ➔ `1.18.4`)을 10지점 락스텝·빌드 스크립트·다국어 README 4종·`ROADMAP-053` 및 `/docs/` 전체에 동기화했습니다.
+
+---
+
+## [v1.18.3] - 2026-12-18
+
+### 1. 전수 기능 점검(Audit) 및 발견된 결함 4건 수정
+* **통합 모달 세로 스크롤 및 650×920 / 650×760 뷰포트 잘림 방지 (`src/components/BackupRestoreModal.tsx`)**:
+  - `IP 프로필 / 자동 백업` 모달 본문에 `max-h-[70vh] overflow-y-auto pr-1 custom-scrollbar`를 적용해, 보조 IP가 포함된 인라인 프로필 편집기와 프로필 목록을 동시에 열었을 때 모달 헤더와 하단 버튼(`닫기` / `전체 삭제`)이 화면 밖으로 잘리던 문제를 수정했습니다.
+* **프로필 편집기 보조 IP `SkipAsSource` 토글 추가·안정적 행 키 및 저장 중 입력 비활성화 (`src/components/BackupRestoreModal.tsx`)**:
+  - 인라인 프로필 생성·수정 화면의 각 보조 IP 행에 `[발신 제외 ON / 발신 허용 OFF]` 토글 버튼과 툴팁을 추가해 보조 IP의 `skipAsSource` 속성을 직접 확인하고 전환할 수 있도록 개선했습니다.
+  - 보조 IP 목록의 React `key`를 배열 인덱스(`idx`)에서 단조 증가 고유 키로 교체하고, 저장·적용 중(`isSaving`)에는 편집기 내부 입력란·버튼을 비활성화해 동시 편집/중복 제출을 차단했습니다.
+* **삭제된 어댑터 백업 복원 오안내 수정 및 저장 훅 Ref 일관성 강화 (`src/hooks/useSystemConfig.ts`)**:
+  - `restoreAdapterBackup`에서 대상 어댑터가 현재 목록에 존재하지 않는 경우(`!liveAdapter && !liveOriginal`) 비활성 백업이 `backupAlreadyMatchesToast`로 오안내되던 결함을 수정해 `backupRestoreErrorToast`로 명확히 실패 처리하도록 했습니다.
+  - `saveNetworkConfig`에서 `originalAdapters` 상태 대신 `originalAdaptersRef.current`를 참조하도록 정리하고, `applyProfileToAdapter` 웹 미리보기 모의 어댑터의 `status` 산출식을 다른 저장/복원 경로와 일관되게 맞췄습니다.
+* **공백 DNS 핑 버튼 무반응 방지 (`src/App.tsx`)**:
+  - DNS 핑 버튼의 `disabled` 및 `title` 판정을 `selectedAdapter?.primaryDns?.trim()` 기준으로 통일해 공백 문자열만 입력된 상태에서 버튼이 활성화되어 무반응 처리되던 문제를 해결했습니다.
+* **버전 삼중 동기화 (`v1.18.3`)**:
+  - Semantic Versioning **PATCH** 승급(`1.18.2` ➔ `1.18.3`)을 10지점 락스텝·빌드 스크립트·다국어 README 4종·`ROADMAP-052` 및 `/docs/` 전체에 동기화했습니다.
+
+---
+
+## [v1.18.2] - 2026-12-18
+
+### 1. 랜카드 마우스 오버 시 실제 장치 이름 툴팁 표시 추가
+* **어댑터 탭 및 카드 헤더 장치 이름 툴팁 (`src/App.tsx`, `src/components/AdapterItem.tsx`)**:
+  - 상단 어댑터 탭 버튼과 선택된 어댑터 상세 카드 헤더(아이콘·이름·유형 배지·상태 영역)에 마우스를 올리면 어댑터 표시 이름과 함께 실제 하드웨어 장치 이름(`adapter.description`, 예: `Realtek PCIe GbE Family Controller`, `Intel(R) Ethernet Connection (17) I219-V`)이 2줄 네이티브 툴팁으로 표시되도록 개선했습니다.
+  - 기존 어댑터 이름 `<span>`/`<h3>`와 유형 배지의 `title` 속성이 상위 툴팁을 가리던 문제를 제거하고, 가로 스크롤(`overflow-x-auto`) 영역에서도 잘림 없이 동작하도록 네이티브 `title` 속성을 사용했습니다.
+* **2단계 동기화 장치 설명 보강 및 웹 미리보기 모의 데이터 정비 (`src/hooks/useSystemConfig.ts`)**:
+  - 2단계 백그라운드 동기화(`Get-NetAdapter`·WMI) 병합 시 1단계에서 누락된 `description` 값을 `matchedDual.description`으로 보완하도록 수정했습니다.
+  - 웹 미리보기 환경의 모의 어댑터 4종(`Ethernet`, `Wi-Fi`, `Ethernet 2`, `vEthernet (WSL)`)에도 실제와 유사한 장치 이름을 추가했습니다.
+* **다국어 대칭 검증 및 버전 삼중 동기화 (`v1.18.2`)**:
+  - 한국어·영어·일본어·중국어(`ko/en/ja/zh`) 4개 언어에 `adapterDeviceNameLabel` 키를 대칭 추가하고(총 350키 × 4개 국어 100% 일치), Semantic Versioning **PATCH** 승급(`1.18.1` ➔ `1.18.2`)을 10지점 락스텝·빌드 스크립트·다국어 README 4종·`ROADMAP-051` 및 `/docs/` 전체에 동기화했습니다.
+
+---
+
+## [v1.18.1] - 2026-12-18
+
+### 1. 전수 기능 점검(Audit) 및 발견된 결함 8건 수정
+* **프로필 적용 토스트 치환자 불일치 수정 (`src/hooks/useSystemConfig.ts`)**:
+  - `profileAppliedToast` / `profileAppliedMockToast` 번역 문자열의 `{name}` 치환자와 호출부의 `.replace('{adapter}', ...)` 불일치로 어댑터 이름이 출력되지 않던 버그를 수정했습니다.
+* **IP 프로필 중복 이름·최대 개수 초과 및 건너뜀 안내 보강 (`src/hooks/useSystemConfig.ts`, `src/i18n/translations.ts`)**:
+  - 동일 이름(대소문자 무관) 프로필 중복 등록으로 JSON 왕복 병합이 꼬이던 문제를 차단(`profileDuplicateNameToast`)하고, 최대 50개 도달 시 기존 프로필을 조용히 삭제하던 동작을 안전하게 차단·안내(`profileLimitReachedToast`)하도록 개선했습니다.
+  - JSON 가져오기 시 유효하지 않거나 한도 초과로 건너뛴 항목 수(`skipped`)가 있을 경우 토스트 메시지에 건너뜀 건수까지 함께 표시(`profileImportSuccessSkippedToast`)합니다.
+* **백업 복원 검증·비활성 상태 예외 처리 및 타 어댑터 편집 보호 (`src/hooks/useSystemConfig.ts`)**:
+  - `restoreAdapterBackup` 실행 전 `cfg.isEnabled` 구성의 IPv4/연속 서브넷 유효성을 검증하고, 이미 백업된 비활성 상태와 동일한 경우 오류 대신 안내 토스트(`backupAlreadyMatchesToast`)를 표시하도록 수정했습니다.
+  - 백업 복원 및 프로필 적용 완료 후 `forceOverwrite: true` 호출을 제거해 다른 어댑터 탭이나 시스템 정보의 미저장 편집 내용이 함께 초기화되지 않도록 보호했습니다.
+* **DHCP 갱신·수동 새로고침·`gateway=none`·빠른 DNS 안정성 강화 (`src/hooks/useSystemConfig.ts`, `src/App.tsx`)**:
+  - DHCP 임대 갱신 대상 선정 시 `status === 'Connected'` 조건을 적용해 미연결 DHCP 어댑터에 `ipconfig /renew`가 실행돼 실패하던 문제를 수정하고, `ipconfig /release` 구간을 `$ErrorActionPreference = 'Continue'` 예외 보호로 감싸 `release` stderr로 인해 `renew`가 중단되는 위험을 차단했습니다.
+  - 수동 어댑터 새로고침(`refreshAdapters`)이 2단계 백그라운드 동기화(`Get-NetAdapter`·WMI·`ipv6Enabled`·`skipAsSource`) 완료까지 대기한 뒤 스피너를 종료하고 완료 토스트를 표시하도록 수정했습니다.
+  - 고정 IP 저장 시 게이트웨이를 비우면 `gateway=none`을 전달해 기존 기본 게이트웨이를 명확히 제거하고, 웹 미리보기 저장 시 어댑터 `status`를 동기화하며, DHCP 어댑터에서 IP 없이 빠른 DNS 프리셋을 누를 때 수동 입력 안내 토스트(`quickDnsNeedsIpToast`)를 표시하고 복원 확인 모달 타임스탬프를 현재 앱 언어 로캘로 표시합니다.
+* **다국어 대칭 검증 및 버전 삼중 동기화 (`v1.18.1`)**:
+  - 한국어·영어·일본어·중국어(`ko/en/ja/zh`) 4개 언어에 안내 키 5종을 대칭 추가하고(총 349키 × 4개 국어 100% 일치), Semantic Versioning **PATCH** 승급(`1.18.0` ➔ `1.18.1`)을 10지점 락스텝·빌드 스크립트·다국어 README 4종·`ROADMAP-050` 및 `/docs/` 전체에 동기화했습니다.
+
+---
+
 ## [v1.18.0] - 2026-12-18
 
 ### 1. 현장별 IP 프로필 저장·원클릭 전환, JSON 내보내기/불러오기 및 수동 어댑터 새로고침 추가

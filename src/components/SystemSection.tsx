@@ -59,7 +59,7 @@ export const SystemSection = memo(({ info, originalInfo, isSaving, onUpdate, onS
                 spellCheck={false}
               />
               <div className="absolute right-1">
-                <CopyButton textToCopy={info.computerName} disabled={!info.computerName} />
+                <CopyButton textToCopy={info.computerName.trim()} disabled={!info.computerName.trim()} />
               </div>
             </div>
           </div>

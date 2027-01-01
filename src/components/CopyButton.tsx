@@ -12,9 +12,13 @@ export const CopyButton: React.FC<CopyButtonProps> = ({ textToCopy, className = 
   const { t } = useLanguage();
   const [copied, setCopied] = useState(false);
   const timerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
+  const isMountedRef = useRef(true);
+  const trimmedText = (textToCopy || '').trim();
 
   useEffect(() => {
+    isMountedRef.current = true;
     return () => {
+      isMountedRef.current = false;
       if (timerRef.current) {
         clearTimeout(timerRef.current);
       }
@@ -24,13 +28,16 @@ export const CopyButton: React.FC<CopyButtonProps> = ({ textToCopy, className = 
   const handleCopy = async (e: React.MouseEvent) => {
     e.preventDefault();
     e.stopPropagation();
-    if (!textToCopy) return;
+    if (!trimmedText) return;
 
     const markCopied = () => {
+      if (!isMountedRef.current) return;
       setCopied(true);
       if (timerRef.current) clearTimeout(timerRef.current);
       timerRef.current = setTimeout(() => {
-        setCopied(false);
+        if (isMountedRef.current) {
+          setCopied(false);
+        }
         timerRef.current = null;
       }, 2000);
     };
@@ -64,7 +71,7 @@ export const CopyButton: React.FC<CopyButtonProps> = ({ textToCopy, className = 
   return (
     <button
       onClick={handleCopy}
-      disabled={disabled || !textToCopy}
+      disabled={disabled || !trimmedText}
       className={`p-1 text-text-muted hover:text-primary transition-colors rounded-md hover:bg-[var(--input-bg)] disabled:opacity-35 disabled:cursor-not-allowed ${className}`}
       title={t('copyToClipboard')}
       type="button"

@@ -552,3 +552,61 @@ This document tracks high-priority features, reliability fixes, and architecture
   4. Bump MINOR version to `1.18.0` across all 10 lockstep targets, build scripts, 4-language READMEs, and `/docs/*`.
 - **Validation**: 4-language (`ko/en/ja/zh`) 344-key translation parity verified; Triple Lockstep version `1.18.0` synchronized across all 10 targets; 6-stage `verify-core-files.cjs` (53 core files), `compile_applet`, and `lint_applet` verified.
 
+#### [ROADMAP-050] Full Functional Audit & Reliability Bug Fixes (v1.18.1)
+- **Priority**: P0
+- **Status**: VERIFIED
+- **Target Files**: `src/hooks/useSystemConfig.ts`, `src/App.tsx`, `src/i18n/translations.ts`, `docs/*`, `README*.md`
+- **Description**: Resolve 8 verified functional defects discovered during full-app audit covering profile toast placeholder substitution, profile duplicate/limit protection, import skipped-count feedback, backup validation & matching-disabled handling, dirty-edit preservation on restore/apply, connected-only DHCP renewal with safe `ipconfig /release`, `gateway=none` clearing, Phase 2 await on manual refresh, Quick DNS empty-IP notice, Web Preview status sync, and localized backup restore confirmation timestamp.
+- **Acceptance Criteria**:
+  1. Fix `{adapter}` -> `{name}` mismatch in `profileAppliedToast` / `profileAppliedMockToast` and enforce duplicate-name & `MAX_IP_PROFILES` protection without silently deleting existing profiles.
+  2. Guard `renewDhcpLease` by `status === 'Connected'` and isolate `ipconfig /release` stderr from aborting `ipconfig /renew`; await Phase 2 background sync in `refreshAdapters(true)`.
+  3. Pass `gateway=none` when static gateway is empty, validate backups before restore, preserve unrelated dirty edits on restore/apply-profile, and add 5 symmetric i18n keys across `ko/en/ja/zh` (349 total per language).
+  4. Bump PATCH version to `1.18.1` across all 10 lockstep targets, build scripts, 4-language READMEs, and `/docs/*`.
+- **Validation**: 4-language (`ko/en/ja/zh`) 349-key translation parity and placeholder parity verified; Triple Lockstep version `1.18.1` synchronized across all 10 targets; 6-stage `verify-core-files.cjs` (53 core files), `compile_applet`, and `lint_applet` verified.
+
+#### [ROADMAP-051] LAN Card Actual Device Name Hover Tooltip (v1.18.2)
+- **Priority**: P2
+- **Status**: VERIFIED
+- **Target Files**: `src/App.tsx`, `src/components/AdapterItem.tsx`, `src/hooks/useSystemConfig.ts`, `src/i18n/translations.ts`, `docs/*`, `README*.md`
+- **Description**: Display the actual hardware device name (`adapter.description`) as a hover tooltip on both adapter tab buttons and the selected adapter card header, preserve `matchedDual.description` during Phase 2 enrichment, and add realistic device descriptions to Web Preview mock adapters.
+- **Acceptance Criteria**:
+  1. Render native two-line `title` tooltips showing adapter name and localized `adapterDeviceNameLabel` + `adapter.description` on adapter tab buttons (`src/App.tsx`) and the adapter detail card header (`src/components/AdapterItem.tsx`), removing shadowing inner `title` attributes.
+  2. Merge `matchedDual.description` during Phase 2 enrichment and populate `description` on all 4 Web Preview mock adapters (`src/hooks/useSystemConfig.ts`).
+  3. Add symmetric `adapterDeviceNameLabel` key across `ko/en/ja/zh` (350 total per language) and bump PATCH version to `1.18.2` across all 10 lockstep targets, build scripts, 4-language READMEs, and `/docs/*`.
+- **Validation**: 4-language (`ko/en/ja/zh`) 350-key translation parity and placeholder parity verified; Triple Lockstep version `1.18.2` synchronized across all 10 targets; 6-stage `verify-core-files.cjs` (53 core files), `compile_applet`, and `lint_applet` verified.
+
+#### [ROADMAP-052] Functional Audit Fixes: Modal Scroll, Profile SkipAsSource Toggle & Restore Guard (v1.18.3)
+- **Priority**: P1
+- **Status**: VERIFIED
+- **Target Files**: `src/components/BackupRestoreModal.tsx`, `src/hooks/useSystemConfig.ts`, `src/App.tsx`, `docs/*`, `README*.md`
+- **Description**: Resolve 4 verified functional defects discovered during follow-up full-codebase audit covering vertical modal overflow at `650×920`/`650×760`, missing secondary IP `SkipAsSource` toggle and unstable index keys / unsaved locking in the inline profile editor, missing-adapter guard in `restoreAdapterBackup`, `originalAdaptersRef` consistency, and whitespace-only DNS ping button disable guard.
+- **Acceptance Criteria**:
+  1. Add `max-h-[70vh] overflow-y-auto pr-1 custom-scrollbar` on the `BackupRestoreModal` body container so header and footer buttons remain accessible while the inline profile editor is expanded.
+  2. Render compact `SkipAsSource` toggle chips with localized tooltips, replace array index keys with stable monotonic keys for draft secondary IP rows, and disable inline profile editor inputs/buttons while `isSaving`.
+  3. Guard `!liveAdapter && !liveOriginal` in `restoreAdapterBackup` before falling through to `backupAlreadyMatchesToast`, read `originalAdaptersRef.current` in `saveNetworkConfig`, align Web Preview mock status in `applyProfileToAdapter`, and use `primaryDns?.trim()` on the Ping button in `src/App.tsx`.
+  4. Bump PATCH version to `1.18.3` across all 10 lockstep targets, build scripts, 4-language READMEs, and `/docs/*`.
+- **Validation**: 4-language (`ko/en/ja/zh`) 350-key translation parity and placeholder parity verified; Triple Lockstep version `1.18.3` synchronized across all 10 targets; 6-stage `verify-core-files.cjs` (53 core files), `compile_applet`, and `lint_applet` verified.
+
+#### [ROADMAP-053] Edge Case Polish: Profile Merge, Virtual-Only Initial Filter, Backup Name Dedupe & Mock Conflict Order (v1.18.4)
+- **Priority**: P2
+- **Status**: VERIFIED
+- **Target Files**: `src/hooks/useSystemConfig.ts`, `src/App.tsx`, `src/components/BackupRestoreModal.tsx`, `src/components/AdapterItem.tsx`, `docs/*`, `README*.md`
+- **Description**: Resolve 4 minor edge cases covering omitted optional fields during IP profile JSON merge, initial `virtual` filter selection on virtual-only hosts, duplicate-name avoidance when promoting backup snapshots to profiles, and Web Preview `.99` conflict simulation priority.
+- **Acceptance Criteria**:
+  1. Preserve existing `note` / `preferredAdapterName` in `importProfilesJson` when omitted from imported JSON objects.
+  2. Switch `adapterFilter` from `physical` to `virtual` once after initial load when `physicalAdapters.length === 0 && virtualAdapters.length > 0`.
+  3. Generate a unique default profile name (with `(2)`, `(3)` suffix within 40 chars) in `promoteBackupToProfile` when the adapter name already exists.
+  4. Evaluate `.99` mock conflict checks before the mock self-MAC match in `AdapterItem.tsx` Web Preview mode.
+  5. Bump PATCH version to `1.18.4` across all 10 lockstep targets, build scripts, 4-language READMEs, and `/docs/*`.
+- **Validation**: Triple Lockstep version `1.18.4` synchronized across all 10 targets; 6-stage `verify-core-files.cjs` (53 core files), `compile_applet`, and `lint_applet` verified.
+
+#### [ROADMAP-054] 13th Self-Reflection & Deep Audit: Profile Raw Validation, Modal A11y, CopyButton Lifecycle Guard & Doc Accuracy (v1.18.5)
+- **Priority**: P1
+- **Status**: VERIFIED
+- **Target Files**: `src/hooks/useSystemConfig.ts`, `src/components/Modal.tsx`, `src/components/CopyButton.tsx`, `src/components/SystemSection.tsx`, `docs/*`, `README*.md`
+- **Description**: Execute 13th Self-Reflection & Deep Audit resolving silent bypass of empty/duplicate secondary IP validation in `saveProfile` / `importProfilesJson`, missing `aria-label` on `Modal` close button, async unmount guard and whitespace check in `CopyButton`, trimmed computer name copy in `SystemSection`, and stale version labels / roadmap range in `docs/README.md` and `docs/BLOGGER_POST.md`.
+- **Acceptance Criteria**:
+  1. Run `validateIpProfileConfig` on raw `input.config` / `rawItem.config` before `toProfileConfig` in `saveProfile` and `importProfilesJson`.
+  2. Add localized `aria-label={t('close')}` to `Modal.tsx` close button, add `isMountedRef` and whitespace-only guards to `CopyButton.tsx`, and trim `computerName` in `SystemSection.tsx`.
+  3. Restore accurate `v1.18.0 ~ v1.18.5` highlights in `docs/BLOGGER_POST.md` and `docs/README.md`, update roadmap index range to `ROADMAP-001 ~ ROADMAP-054`, and bump PATCH version to `1.18.5` across all 10 lockstep targets, build scripts, 4-language READMEs, and `/docs/*`.
+- **Validation**: Triple Lockstep version `1.18.5` synchronized across all 10 targets; 6-stage `verify-core-files.cjs` (53 core files), `compile_applet`, and `lint_applet` verified.

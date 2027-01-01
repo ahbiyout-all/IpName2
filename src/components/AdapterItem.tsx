@@ -471,8 +471,8 @@ export const AdapterItem = memo(({ adapter, isSaving, onUpdate, onSave, onReques
 
   return (
     <div className="card p-2.5">
-      <div className="flex items-center justify-between gap-2 mb-1.5">
-        <div className="flex items-center gap-2 min-w-0 flex-1" title={adapterTooltip}>
+      <div className="flex flex-wrap items-center justify-between gap-2 mb-1.5">
+        <div className="flex items-center gap-2 min-w-[140px] flex-1" title={adapterTooltip}>
           <div className={`w-7 h-7 rounded-lg flex items-center justify-center shrink-0 ${
             adapter.status === 'Connected'
               ? isVirtual
@@ -515,7 +515,7 @@ export const AdapterItem = memo(({ adapter, isSaving, onUpdate, onSave, onReques
             </div>
           </div>
         </div>
-        <div className="flex items-center gap-1.5 shrink-0">
+        <div className="flex flex-wrap items-center justify-end gap-1.5 shrink-0 ml-auto">
           {/* 랜카드 사용 / 사용 안 함 버튼 (LAN Card Enable / Disable Button) */}
           {adapter.isEnabled ? (
             <button
@@ -682,13 +682,13 @@ export const AdapterItem = memo(({ adapter, isSaving, onUpdate, onSave, onReques
 
       <div className="grid grid-cols-3 gap-1.5">
         <div className={`transition-all duration-300 ${adapter.isDhcp || !adapter.isEnabled ? 'opacity-40 grayscale pointer-events-none' : 'opacity-100'}`}>
-          <div className="flex items-center justify-between mb-0.5">
-            <label className="text-[9px] font-bold text-text-muted uppercase block">{t('ipAddress')} ({t('primaryIp')})</label>
+          <div className="flex items-center justify-between gap-1 mb-0.5">
+            <label className="text-[9px] font-bold text-text-muted uppercase block min-w-0 truncate" title={`${t('ipAddress')} (${t('primaryIp')})`}>{t('ipAddress')} ({t('primaryIp')})</label>
             <button
               type="button"
               onClick={handleCheckConflict}
               disabled={!adapter.ipAddress || isCheckingConflict || adapter.isDhcp || !adapter.isEnabled || isSaving}
-              className={`inline-flex items-center gap-1 text-[8px] font-semibold px-1 py-0.5 rounded transition-all cursor-pointer ${
+              className={`inline-flex items-center gap-1 text-[8px] font-semibold px-1 py-0.5 rounded transition-all cursor-pointer shrink-0 whitespace-nowrap ${
                 primaryConflict?.isConflict 
                   ? 'bg-red-500/10 text-red-500 border border-red-500/30'
                   : primaryConflict && !primaryConflict.isConflict

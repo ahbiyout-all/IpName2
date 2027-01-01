@@ -2,6 +2,20 @@
 
 본 문서는 **AhBiYout IpName2**의 버전별 업데이트 및 버그 수정 내역을 기록합니다.
 
+## [v1.18.6] - 2026-12-18
+
+### 1. UI 확대(120% 등) 시 여백 발생·레이아웃 겹침 오류 수정
+* **Edge WebView2(Chromium 128+) CSS `zoom` 이중 축소 버그 수정 (`src/index.css`)**:
+  - `.app-zoom-shell`에 적용된 `zoom: var(--ui-zoom, 1)`과 `width/height: calc(100% / var(--ui-zoom, 1))` 조합이 표준화된 CSS `zoom`(Chromium 128+ / Windows 11 Edge WebView2)에서 이중 나눗셈되어, 120% 확대 시 우측과 하단에 큰 빈 여백이 생기고 내부 폭이 `416px`로 쪼그라들던 오류를 수정했습니다.
+  - `width: 100%; height: 100%; min-width: 0; min-height: 0;`으로 변경해 `75%~125%` 모든 배율에서 창 너비·높이를 100% 가득 채우며 선명한 벡터 렌더링을 유지하도록 개선했습니다.
+* **고배율(120%~125%) 반응형 줄바꿈 및 겹침 방지 (`src/components/Header.tsx`, `src/components/SystemSection.tsx`, `src/components/AdapterItem.tsx`, `src/App.tsx`)**:
+  - 어댑터 상세 카드 헤더에 `flex-wrap`과 `min-w-[140px]`를 적용해 어댑터 이름이 `C` 한 글자로 눌리거나 `랜카드 사용 안 함` 버튼과 겹치던 현상을 해소했습니다.
+  - 상단 헤더(`IpName2`·관리자 배지), `시스템 정보` 카드(`변경사항 적용` 버튼), `네트워크 어댑터` 필터 탭(`물리/가상/전체`), 기본 IP 라벨·`IP 충돌 검사` 버튼에 `whitespace-nowrap`·`truncate`·`flex-wrap` 가드를 보강했습니다.
+* **버전 삼중 동기화 (`v1.18.6`)**:
+  - Semantic Versioning **PATCH** 승급(`1.18.5` ➔ `1.18.6`)을 10지점 락스텝·빌드 스크립트·다국어 README 4종·`ROADMAP-055` 및 `/docs/` 전체에 동기화했습니다.
+
+---
+
 ## [v1.18.5] - 2026-12-18
 
 ### 1. 13차 자아성찰(Self-Reflection & Deep Audit) 및 오류 수정

@@ -1,6 +1,6 @@
 # 구글 블로거(Google Blogger) 공식 포스팅 가이드 및 콘텐츠
 
-본 문서는 공식 블로그 [AhBiYout Vibe (https://ahbiyoutvibe.blogspot.com/)](https://ahbiyoutvibe.blogspot.com/)에 게시할 수 있도록 최신 **AhBiYout IpName2 (v1.18.5)** 사양으로 작성된 공식 배포 소개 글입니다.
+본 문서는 공식 블로그 [AhBiYout Vibe (https://ahbiyoutvibe.blogspot.com/)](https://ahbiyoutvibe.blogspot.com/)에 게시할 수 있도록 최신 **AhBiYout IpName2 (v1.18.6)** 사양으로 작성된 공식 배포 소개 글입니다.
 
 구글 블로거 글쓰기 화면의 **`[작성 모드 (서식 있는 텍스트)]`**와 **`[HTML 편집 모드]`** 모두에 바로 붙여넣어 발행할 수 있도록 메타데이터, 일반 서식 본문, 완성형 반응형 HTML 소스 코드를 함께 제공합니다.
 
@@ -10,11 +10,11 @@
 
 | 설정 항목 | 권장 입력값 |
 | :--- | :--- |
-| **포스트 제목 (Title)** | **[추천]** [Windows 유틸리티] AhBiYout IpName2 v1.18.5 - 초고속 네트워크 IP 설정 & 관리자 도구 (보조 IP 인터넷 보호, IPv6 원클릭 사용/해제, 자동 업데이트, 4개 국어) |
-| **대체 제목 (영문/간결)** | AhBiYout IpName2 v1.18.5: The Ultimate Windows Network & IP Management Tool |
+| **포스트 제목 (Title)** | **[추천]** [Windows 유틸리티] AhBiYout IpName2 v1.18.6 - 초고속 네트워크 IP 설정 & 관리자 도구 (보조 IP 인터넷 보호, IPv6 원클릭 사용/해제, 자동 업데이트, 4개 국어) |
+| **대체 제목 (영문/간결)** | AhBiYout IpName2 v1.18.6: The Ultimate Windows Network & IP Management Tool |
 | **커스텀 퍼머링크 (Permalink)** | `ahbiyout-ipname2-network-manager-v1-14` |
 | **라벨 / 태그 (Labels)** | `Windows 유틸리티`, `네트워크 관리`, `IP설정`, `Tauri v2`, `IpName2`, `오픈소스`, `CisNet`, `청운정보시스템`, `AhBiYout`, `고정IP`, `DNS설정`, `다중IP`, `다국어지원`, `포터블`, `자동업데이트` |
-| **검색 설명 (Meta Description)** | Windows 10/11 전용 초경량 네트워크 관리 도구 AhBiYout IpName2 v1.18.5 출시! 보조 IP 추가 시 인터넷 끊김 방지(SkipAsSource) 기본 보호, 어댑터별 IPv6 원클릭 토글, 셀프 교체 자동 업데이트, 설치본(_Setup.exe)과 무설치 포터블(_Portable.exe/.zip), 4개 국어 UI·다국어 라이선스를 무료로 만나보세요. |
+| **검색 설명 (Meta Description)** | Windows 10/11 전용 초경량 네트워크 관리 도구 AhBiYout IpName2 v1.18.6 출시! 보조 IP 추가 시 인터넷 끊김 방지(SkipAsSource) 기본 보호, 어댑터별 IPv6 원클릭 토글, 셀프 교체 자동 업데이트, 설치본(_Setup.exe)과 무설치 포터블(_Portable.exe/.zip), 4개 국어 UI·다국어 라이선스를 무료로 만나보세요. |
 
 ---
 
@@ -24,7 +24,7 @@
 
 ---
 
-### 복잡한 윈도우 네트워크 설정 창과 작별하세요! 초경량 초고속 네트워크 도구 AhBiYout IpName2 v1.18.5 공개
+### 복잡한 윈도우 네트워크 설정 창과 작별하세요! 초경량 초고속 네트워크 도구 AhBiYout IpName2 v1.18.6 공개
 
 사무실이나 개발 환경, 공장 인라인 장비 또는 데이터센터에서 네트워크 설정을 변경할 때, 윈도우 제어판의 '네트워크 연결'과 속성 창을 열고, IPv4 속성을 클릭하고, 관리자 창을 수없이 거치느라 번거로우셨나요?
 
@@ -34,7 +34,7 @@
 
 ---
 
-#### 🚀 IpName2 v1.18.5의 9대 핵심 기능
+#### 🚀 IpName2 v1.18.6의 9대 핵심 기능
 
 1. **원클릭 네트워크 속성 변경 & 재부팅 없는 즉각 반영**
    - IP 주소, 서브넷 마스크(`/24`~`/30` 프리셋 지원), 기본 게이트웨이, 기본/보조 DNS 서버를 직관적인 입력 폼에서 한 번에 수정합니다.
@@ -68,7 +68,7 @@
    - 앱 실행 시 사용자 OS/브라우저 언어를 자동으로 감지해 한국어(`KO`), 영어(`EN`), 일본어(`JP`), 중국어 간체(`CN`) 중 최적의 UI로 즉시 전환하며, 헤더/푸터 버튼으로 언제든지 수동 변경할 수 있습니다.
    - 업데이트 모달, ARP 충돌 진단, Ping 상태, 서브넷 프리셋 설명은 물론 **실행되는 PowerShell 설정 스크립트 내부의 명령별 주석까지 현재 선택된 언어에 맞춰 실시간 동적 생성**됩니다.
 
-9. **현장별 IP 프로필 원클릭 전환, 화면 배율 슬라이더, 네트워크 유틸리티 & 셀프 업데이트 (`v1.18.5` 최신)**
+9. **현장별 IP 프로필 원클릭 전환, 화면 배율 슬라이더, 네트워크 유틸리티 & 셀프 업데이트 (`v1.18.6` 최신)**
    - **`[프로필/백업]` 통합 모달 (`BackupRestoreModal.tsx`)**: 자주 방문하는 현장·사무실 IP 구성을 **현장별 IP 프로필**(최대 50건)로 저장해 클릭 한 번으로 전환(적용 직전 자동 백업 & 확인 모달 보호)할 수 있으며, **JSON 내보내기/불러오기**와 백업 스냅샷의 프로필 승격 기능을 지원합니다. 어댑터 목록 헤더에는 **수동 새로고침** 버튼을 추가해 네트워크 변경 시 즉시 최신 상태를 불러올 수 있습니다.
    - 왼쪽 하단 푸터에 **화면 확대/축소 슬라이더(75%~125%, 5% 단위, 클릭/더블클릭 100% 복원, 배율 자동 저장)**를 탑재해 고해상도/소형 모니터 어디서나 푸터 조작이 흐트러지지 않는 비례 스케일링을 제공합니다.
    - 650×920 단일 화면을 유지하는 슬림 3×2 유틸리티 덱에 원클릭 **`DNS 캐시 비우기`**(`ipconfig /flushdns`), 안전 확인 연동 **`DHCP 갱신`**(`ipconfig /release & /renew`), 그리고 **`자동 백업`**(최대 20건 보관 및 양방향 복원)을 지원합니다.
@@ -79,7 +79,7 @@
 
 #### 📊 기존 도구와의 비교 분석
 
-| 비교 항목 | 기존 윈도우 기본 설정 창 | 일반 오픈소스 도구 (Electron 기반) | **AhBiYout IpName2 (v1.18.5)** |
+| 비교 항목 | 기존 윈도우 기본 설정 창 | 일반 오픈소스 도구 (Electron 기반) | **AhBiYout IpName2 (v1.18.6)** |
 | :--- | :--- | :--- | :--- |
 | **설치 용량** | 윈도우 내장 (진입 경로 복잡) | 120MB ~ 250MB | **단 15MB (경량 인스톨러 & 포터블)** |
 | **메모리 점유율** | N/A | 180MB ~ 350MB | **25MB ~ 35MB (Rust 최적화)** |
@@ -97,9 +97,9 @@
 IpName2는 광고나 불필요한 번들이 일절 없는 100% 클린 오픈소스 소프트웨어입니다.
 
 * **최신 릴리스 다운로드**: [GitHub 공식 릴리스 페이지 (https://github.com/AhBiYout-all/IpName2/releases)](https://github.com/AhBiYout-all/IpName2/releases)
-* **공식 설치 프로그램**: `IpName2_v1.18.5_Setup.exe`
-* **단일 실행 포터블**: `IpName2_v1.18.5_Portable.exe` (무설치 단독 실행)
-* **포터블 압축 패키지**: `IpName2_v1.18.5_Portable.zip` (`IpName2.exe`, `ipname_core.dll`, `IpName2.ico`, `LICENSE` 포함)
+* **공식 설치 프로그램**: `IpName2_v1.18.6_Setup.exe`
+* **단일 실행 포터블**: `IpName2_v1.18.6_Portable.exe` (무설치 단독 실행)
+* **포터블 압축 패키지**: `IpName2_v1.18.6_Portable.zip` (`IpName2.exe`, `ipname_core.dll`, `IpName2.ico`, `LICENSE` 포함)
 * **지원 운영체제**: Microsoft Windows 10 / Windows 11 (64-bit 권장)
 * **필요 권한**: Windows 네트워크 어댑터 제어를 위한 관리자(UAC) 권한
 
@@ -131,13 +131,13 @@ IpName2는 광고나 불필요한 번들이 일절 없는 100% 클린 오픈소�
       공식 출시 &middot; Windows 10 / 11 (64-bit) 전용 유틸리티
     </div>
     <h1 style="font-size: 28px; font-weight: 800; margin: 0 0 12px 0; line-height: 1.3; color: #f8fafc;">
-      AhBiYout IpName2 v1.18.5
+      AhBiYout IpName2 v1.18.6
     </h1>
     <p style="font-size: 15.5px; color: #cbd5e1; max-width: 660px; margin: 0 auto 22px auto; line-height: 1.55;">
       보조 IP 인터넷 보호(SkipAsSource) &middot; IPv6 원클릭 토글 &middot; 셀프 교체·자동 재실행 업데이터 &middot; 4개 국어 자동 감지 &middot; ARP 충돌 감지
     </p>
     <a href="https://github.com/AhBiYout-all/IpName2/releases" target="_blank" rel="noopener noreferrer" style="display: inline-block; background: #0284c7; color: #ffffff; text-decoration: none; font-weight: 700; font-size: 15px; padding: 12px 28px; border-radius: 10px; box-shadow: 0 4px 14px rgba(2, 132, 199, 0.4);">
-      🚀 최신 릴리스 v1.18.5 무료 다운로드
+      🚀 최신 릴리스 v1.18.6 무료 다운로드
     </a>
   </div>
 
@@ -150,16 +150,17 @@ IpName2는 광고나 불필요한 번들이 일절 없는 100% 클린 오픈소�
       사무실, 연구실, 공장 자동화 현장 또는 데이터센터에서 네트워크 설정을 변경할 때, 제어판과 어댑터 속성 창을 수없이 클릭하느라 시간을 허비하셨나요?
     </p>
     <p style="font-size: 15px; color: #475569; margin: 0;">
-      <strong>AhBiYout IpName2 v1.18.5</strong>은 관리자가 단 한 번의 조작으로 <strong>IPv4 주소, 다중 보조 IP(SkipAsSource 인터넷 보호), 서브넷 마스크, 게이트웨이, DNS 서버, 어댑터별 IPv6 사용/해제, 컴퓨터 이름(NetBIOS)을 안전하고 신속하게 변경</strong>할 수 있는 스마트 네트워크 유틸리티입니다. <strong>Tauri v2 + Rust + 순수 C99 Win32 엔진(<code>ipname_core.dll</code>)</strong>을 결합해 설치 용량 단 15MB, SWR 즉시 부팅과 자동 셀프 업데이트·재실행, 4개 국어 자동 감지·다국어 라이선스, 세로 스크롤 없는 한 화면 뷰포트를 제공합니다.
+      <strong>AhBiYout IpName2 v1.18.6</strong>은 관리자가 단 한 번의 조작으로 <strong>IPv4 주소, 다중 보조 IP(SkipAsSource 인터넷 보호), 서브넷 마스크, 게이트웨이, DNS 서버, 어댑터별 IPv6 사용/해제, 컴퓨터 이름(NetBIOS)을 안전하고 신속하게 변경</strong>할 수 있는 스마트 네트워크 유틸리티입니다. <strong>Tauri v2 + Rust + 순수 C99 Win32 엔진(<code>ipname_core.dll</code>)</strong>을 결합해 설치 용량 단 15MB, SWR 즉시 부팅과 자동 셀프 업데이트·재실행, 4개 국어 자동 감지·다국어 라이선스, 세로 스크롤 없는 한 화면 뷰포트를 제공합니다.
     </p>
   </div>
 
-  <!-- v1.18.5 Highlight Banner -->
+  <!-- v1.18.6 Highlight Banner -->
   <div style="background: #f0f9ff; border: 1px solid #bae6fd; border-radius: 12px; padding: 18px 22px; margin-bottom: 26px;">
     <h3 style="font-size: 16.5px; font-weight: 700; color: #0369a1; margin: 0 0 10px 0;">
-      ✨ v1.18.5 주요 업데이트 하이라이트
+      ✨ v1.18.6 주요 업데이트 하이라이트
     </h3>
     <ul style="margin: 0; padding-left: 20px; font-size: 14px; color: #334155; line-height: 1.65;">
+      <li><strong>UI 확대(120% 등) 시 우측·하단 여백 및 헤더 겹침 오류 수정 (v1.18.6)</strong>: Edge WebView2(Chromium 128+) 표준 CSS <code>zoom</code>에서 <code>calc(100% / var(--ui-zoom))</code>가 이중 축소되던 문제를 <code>width: 100%; height: 100%</code>로 수정하고, 고배율 환경에서 헤더·시스템 정보·어댑터 카드·필터 버튼·기본 IP 라벨이 겹치거나 세로로 깨지지 않도록 반응형 줄바꿈 가드를 추가했습니다.</li>
       <li><strong>13차 자아성찰 &amp; 심층 감사 안정화 (v1.18.5)</strong>: IP 프로필 저장·JSON 가져오기 시 <code>toProfileConfig</code> 선행 필터링으로 빈/중복 보조 IP 검증이 우회되던 결함을 수정하고, <code>Modal</code> 닫기 버튼 접근성(<code>aria-label</code>), <code>CopyButton</code> 비동기 언마운트 가드·공백 차단 및 <code>SystemSection</code> 복사 트리밍을 보완했습니다.</li>
       <li><strong>랜카드 실제 장치 이름 툴팁 &amp; 경계 상황 보완 (v1.18.2 ~ v1.18.4)</strong>: 어댑터 탭/카드 헤더 마우스 오버 시 실제 하드웨어 장치 이름 툴팁을 표시하고, 통합 모달 세로 스크롤, 보조 IP <code>SkipAsSource</code> 편집 토글, JSON 병합 시 누락 필드 보존, 가상 어댑터 전용 PC 초기 필터 자동 전환, 백업→프로필 중복 이름 회피를 반영했습니다.</li>
       <li><strong>현장별 IP 프로필 원클릭 전환 &amp; JSON 백업/수동 새로고침 (v1.18.0)</strong>: 기존 백업/복원 모달을 <code>[IP 프로필]</code> &middot; <code>[자동 백업]</code> 통합 모달로 확장해 현장별 IP 프리셋(최대 50건) 저장, 검색, JSON 내보내기/불러오기, 자동 백업 기반 원클릭 전환 및 어댑터 헤더 수동 새로고침을 제공합니다.</li>
@@ -236,7 +237,7 @@ IpName2는 광고나 불필요한 번들이 일절 없는 100% 클린 오픈소�
           <tr style="background: #f1f5f9; border-bottom: 2px solid #cbd5e1;">
             <th style="padding: 10px 12px; font-weight: 700; color: #334155;">비교 항목</th>
             <th style="padding: 10px 12px; font-weight: 700; color: #64748b;">윈도우 기본 제어판</th>
-            <th style="padding: 10px 12px; font-weight: 700; color: #0369a1;">AhBiYout IpName2 v1.18.5</th>
+            <th style="padding: 10px 12px; font-weight: 700; color: #0369a1;">AhBiYout IpName2 v1.18.6</th>
           </tr>
         </thead>
         <tbody>
@@ -282,7 +283,7 @@ IpName2는 광고나 불필요한 번들이 일절 없는 100% 클린 오픈소�
     </h3>
     <p style="font-size: 14px; color: #374151; margin: 0 0 15px 0;">
       IpName2는 모든 개인 및 기업 환경에서 100% 무료로 사용할 수 있는 순수 MIT 오픈소스 프로젝트입니다.<br>
-      (설치본: <code>IpName2_v1.18.5_Setup.exe</code> &middot; 포터블: <code>IpName2_v1.18.5_Portable.exe</code> / <code>IpName2_v1.18.5_Portable.zip</code>)
+      (설치본: <code>IpName2_v1.18.6_Setup.exe</code> &middot; 포터블: <code>IpName2_v1.18.6_Portable.exe</code> / <code>IpName2_v1.18.6_Portable.zip</code>)
     </p>
     <div style="display: flex; flex-wrap: wrap; gap: 10px;">
       <a href="https://github.com/AhBiYout-all/IpName2/releases" target="_blank" rel="noopener noreferrer" style="background: #16a34a; color: #ffffff; text-decoration: none; font-weight: 700; font-size: 14px; padding: 9px 18px; border-radius: 8px;">
@@ -311,7 +312,7 @@ IpName2는 광고나 불필요한 번들이 일절 없는 100% 클린 오픈소�
 
 발행 전 아래 항목들을 최종 점검하세요:
 - [ ] 구글 블로거 새 글 작성 진입 (`https://draft.blogger.com/` 또는 `blogger.com`)
-- [ ] 제목에 권장 제목(`AhBiYout IpName2 v1.18.5`) 입력
+- [ ] 제목에 권장 제목(`AhBiYout IpName2 v1.18.6`) 입력
 - [ ] 라벨(Labels)에 `Windows 유틸리티`, `네트워크 관리`, `IP설정`, `Tauri v2`, `IpName2`, `다중IP`, `다국어지원`, `자동업데이트` 추가
 - [ ] 우측 메뉴 **[링크]**에서 맞춤 URL 선택 후 `ahbiyout-ipname2-network-manager-v1-14` 입력
 - [ ] 우측 메뉴 **[검색 설명]**에 메타 설명 붙여넣기

@@ -21,20 +21,20 @@ export const SystemSection = memo(({ info, originalInfo, isSaving, onUpdate, onS
   return (
     <div className="grid grid-cols-2 gap-1.5">
       <div className="card p-2.5 flex flex-col">
-        <div className="flex items-center justify-between mb-1.5">
-          <div className="flex items-center gap-1.5">
+        <div className="flex items-center justify-between gap-1.5 flex-wrap mb-1.5">
+          <div className="flex items-center gap-1.5 min-w-0">
             <div className="w-7 h-7 rounded-lg bg-primary/10 flex items-center justify-center text-primary shrink-0">
               <Monitor size={15} />
             </div>
-            <h3 className="font-bold text-sm">{t('systemInfo')}</h3>
+            <h3 className="font-bold text-sm whitespace-nowrap">{t('systemInfo')}</h3>
           </div>
           <button 
             type="button"
             onClick={onSave}
             disabled={isSaving}
-            className="btn-primary py-1 px-2 text-[10px] flex items-center gap-1 disabled:opacity-70"
+            className="btn-primary py-1 px-2 text-[10px] flex items-center gap-1 disabled:opacity-70 whitespace-nowrap shrink-0 ml-auto"
           >
-            {isSaving ? <RefreshCw size={12} className="animate-spin" /> : <Save size={12} />}
+            {isSaving ? <RefreshCw size={12} className="animate-spin shrink-0" /> : <Save size={12} className="shrink-0" />}
             <span>{t('applyChanges')}</span>
           </button>
         </div>

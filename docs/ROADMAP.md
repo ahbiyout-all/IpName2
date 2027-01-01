@@ -610,3 +610,14 @@ This document tracks high-priority features, reliability fixes, and architecture
   2. Add localized `aria-label={t('close')}` to `Modal.tsx` close button, add `isMountedRef` and whitespace-only guards to `CopyButton.tsx`, and trim `computerName` in `SystemSection.tsx`.
   3. Restore accurate `v1.18.0 ~ v1.18.5` highlights in `docs/BLOGGER_POST.md` and `docs/README.md`, update roadmap index range to `ROADMAP-001 ~ ROADMAP-054`, and bump PATCH version to `1.18.5` across all 10 lockstep targets, build scripts, 4-language READMEs, and `/docs/*`.
 - **Validation**: Triple Lockstep version `1.18.5` synchronized across all 10 targets; 6-stage `verify-core-files.cjs` (53 core files), `compile_applet`, and `lint_applet` verified.
+
+#### [ROADMAP-055] Fix WebView2 CSS Zoom Double-Scaling & High-Zoom Header Overlap (v1.18.6)
+- **Priority**: P0
+- **Status**: VERIFIED
+- **Target Files**: `src/index.css`, `src/components/Header.tsx`, `src/components/SystemSection.tsx`, `src/components/AdapterItem.tsx`, `src/App.tsx`, `docs/*`, `README*.md`
+- **Description**: Resolve the 120% UI zoom layout bug in Windows 11 Edge WebView2 (Chromium 128+) where `calc(100% / var(--ui-zoom, 1))` double-divided the zoomed shell container causing right/bottom empty gaps and crushing inner card headers, and add clean flex-wrap / nowrap guards across high-zoom rows.
+- **Acceptance Criteria**:
+  1. Replace `width/height: calc(100% / var(--ui-zoom, 1))` with `width: 100%; height: 100%; min-width: 0; min-height: 0;` on `.app-zoom-shell`.
+  2. Prevent adapter card header overlap (`flex-wrap` + `min-w-[140px]` + `ml-auto`) and keep titles/filter counts/conflict button crisp at `120%~125%` zoom across `Header`, `SystemSection`, `AdapterItem`, and `App`.
+  3. Bump PATCH version to `1.18.6` across all 10 lockstep targets, build scripts, 4-language READMEs, and `/docs/*`.
+- **Validation**: Triple Lockstep version `1.18.6` synchronized across all 10 targets; 6-stage `verify-core-files.cjs` (53 core files), `compile_applet`, and `lint_applet` verified.

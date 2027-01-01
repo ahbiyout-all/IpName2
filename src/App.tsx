@@ -411,7 +411,7 @@ const AppContent: React.FC = () => {
         <RealIpSection />
 
         <section className="flex flex-col gap-1.5">
-          <div className="flex items-center justify-between px-1">
+          <div className="flex flex-wrap items-center justify-between gap-x-2 gap-y-1 px-1">
             <div className="flex items-center gap-1.5">
               <h2 className="text-sm font-bold flex items-center gap-1.5 whitespace-nowrap">
                 <Network size={14} className="text-primary" />
@@ -444,11 +444,11 @@ const AppContent: React.FC = () => {
 
             {/* Filter Segmented Controls */}
             {validAdapters.length > 0 && (virtualAdapters.length > 0 || physicalAdapters.length > 0) && (
-              <div className="flex items-center gap-1 bg-[var(--card)] p-0.5 rounded-lg border border-[var(--border)] text-[10px]">
+              <div className="flex items-center gap-1 bg-[var(--card)] p-0.5 rounded-lg border border-[var(--border)] text-[10px] ml-auto shrink-0">
                 <button
                   type="button"
                   onClick={() => setAdapterFilter('physical')}
-                  className={`px-2 py-0.5 rounded font-bold transition-all ${
+                  className={`px-2 py-0.5 rounded font-bold transition-all whitespace-nowrap ${
                     adapterFilter === 'physical'
                       ? 'bg-primary text-primary-foreground shadow-sm'
                       : 'text-[var(--text-muted)] hover:text-foreground'
@@ -461,7 +461,7 @@ const AppContent: React.FC = () => {
                   <button
                     type="button"
                     onClick={() => setAdapterFilter('virtual')}
-                    className={`px-2 py-0.5 rounded font-bold transition-all ${
+                    className={`px-2 py-0.5 rounded font-bold transition-all whitespace-nowrap ${
                       adapterFilter === 'virtual'
                         ? 'bg-primary text-primary-foreground shadow-sm'
                         : 'text-[var(--text-muted)] hover:text-foreground'
@@ -474,7 +474,7 @@ const AppContent: React.FC = () => {
                 <button
                   type="button"
                   onClick={() => setAdapterFilter('all')}
-                  className={`px-2 py-0.5 rounded font-bold transition-all ${
+                  className={`px-2 py-0.5 rounded font-bold transition-all whitespace-nowrap ${
                     adapterFilter === 'all'
                       ? 'bg-primary text-primary-foreground shadow-sm'
                       : 'text-[var(--text-muted)] hover:text-foreground'
